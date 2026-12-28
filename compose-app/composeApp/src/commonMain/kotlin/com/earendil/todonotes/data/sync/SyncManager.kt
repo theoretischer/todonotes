@@ -50,7 +50,13 @@ import com.earendil.todonotes.data.repo.serverTimeOffset
 class SyncManager(
     private val db: TodoNotesDatabase,
     private val prefs: SyncPrefs,
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    // Optional: Android-Alarm-Scheduler — mitgegeben, damit der Sync
+    // Benachrichtigungen nachziehen kann, die auf ANDEREN Geräten
+    // erledigt/gelöscht/geändert wurden (sonst bleibt die ongoing-
+    // Notification + Launcher-Badge ewig stehen bzw. neue fällige
+    // Todos aus dem Sync planen nie). Noop auf Desktop/Wasm.
+    private val onTodosChanged: (suspend (todos: List<Todo>) -> Unit)? = null
 ) {
 
     private val json = Json {
@@ -182,6 +188,13 @@ class SyncManager(
                 prefs.wipeEpoch = response.wipeEpoch
             }
             applyServerChanges(response.serverChanges)
+            // Todos aus dem Server-Bundle dem Alarm-Hook reichen: Android
+            // räumt Notifications erledigter/gelöschter Todos ab und plant
+            // neu reingehende fällige. (Lücke „Web→Android-Alarme“ aus der
+            // offenen Punkte-Liste — jetzt geschlossen.)
+            if (response.serverChanges.todos.isNotEmpty()) {
+                onTodosChanged?.invoke(response.serverChanges.todos.map { it.toEntity() })
+            }
             prefs.lastSyncedAt = response.newSyncedAt
             prefs.lastSyncAt = Clock.System.now().toEpochMilliseconds()
             prefs.lastSyncResult = "OK"

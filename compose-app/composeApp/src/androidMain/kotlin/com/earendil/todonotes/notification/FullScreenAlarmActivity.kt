@@ -110,9 +110,12 @@ class FullScreenAlarmActivity : ComponentActivity() {
                     title = title,
                     body = body,
                     onDone = {
-                        // Notification aus dem Benachrichtigungsmenü entfernen —
-                        // erst jetzt ist die Aufgabe wirklich abgeschlossen.
-                        NotificationManagerCompat.from(this).cancel(AlarmReceiver.NOTIFICATION_ID)
+                        // Nur DIESE Todos-Notification aus der Leiste entfernen
+                        // (per-Todo-ID, s. AlarmReceiver) — nie mehr die einer
+                        // anderen, noch offenen Aufgabe.
+                        NotificationManagerCompat.from(this).cancel(
+                            AlarmReceiver.notificationId(todoId)
+                        )
                         if (todoId.isNotEmpty()) {
                             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                                 val container = ContainerAccess.get(this@FullScreenAlarmActivity)

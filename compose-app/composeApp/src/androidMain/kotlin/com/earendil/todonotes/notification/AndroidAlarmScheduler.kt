@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 
 /**
  * Plant und cancelt exakte Alarme für Todos (M8, Port aus altem
@@ -74,6 +75,15 @@ class AndroidAlarmScheduler(private val context: Context) : AlarmScheduler {
             context.getSystemService(AlarmManager::class.java).cancel(pendingIntent)
             Log.i("AlarmScheduler", "Alarm gecancelt für todo=$todoId")
         }
+    }
+
+    override fun cancelNotification(todoId: String) {
+        // Tray-Benachrichtigung (ongoing, per-Todo-ID s. AlarmReceiver) des
+        // Todos entfernen — aufgerufen wenn das Todo in der APP erledigt/
+        // gelöscht wird, damit Leiste + Launcher-Badge nicht weiter
+        // „offen“ zählen.
+        NotificationManagerCompat.from(context)
+            .cancel(AlarmReceiver.notificationId(todoId))
     }
 
     private fun pendingIntentFlags(): Int =

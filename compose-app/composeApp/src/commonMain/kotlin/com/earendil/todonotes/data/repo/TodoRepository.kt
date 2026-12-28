@@ -73,6 +73,10 @@ class TodoRepository(
         val now = nowMs()
         val todo = dao.getById(id) ?: return
         alarmScheduler.cancelAlarm(id, todo.dueAt ?: now)
+        // Erinnerung aus der Leiste räumen (Android: ongoing-Notification;
+        // ohne diesen Call bliebe sie — und der Launcher-Badge — nach dem
+        // Abhaken ewig stehen)
+        alarmScheduler.cancelNotification(id)
 
         if (todo.logToHistory) {
             dao.markCompleted(id, now)
@@ -112,6 +116,7 @@ class TodoRepository(
     suspend fun softDelete(id: String) {
         val todo = dao.getById(id) ?: return
         alarmScheduler.cancelAlarm(id, todo.dueAt ?: nowMs())
+        alarmScheduler.cancelNotification(id)
         dao.softDelete(id, nowMs())
         dirty()
     }
@@ -119,6 +124,7 @@ class TodoRepository(
     suspend fun updateTodo(todo: Todo) {
         dao.upsert(todo.copy(updatedAt = nowMs()))
         alarmScheduler.cancelAlarm(todo.id, todo.dueAt ?: nowMs())
+        alarmScheduler.cancelNotification(todo.id)
         scheduleAlarmFor(todo)
         dirty()
     }
@@ -136,6 +142,7 @@ class TodoRepository(
         val existing = dao.getById(id) ?: return
         val oldDue = existing.dueAt ?: nowMs()
         alarmScheduler.cancelAlarm(id, oldDue)
+        alarmScheduler.cancelNotification(id)
         val updated = existing.copy(
             title = title.trim(),
             notes = notes.trim(),

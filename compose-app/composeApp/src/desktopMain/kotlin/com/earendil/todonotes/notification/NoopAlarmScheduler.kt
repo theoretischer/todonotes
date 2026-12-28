@@ -18,4 +18,8 @@ class NoopAlarmScheduler : AlarmScheduler {
     override fun cancelAlarm(todoId: String, dueAt: Long) {
         // noop
     }
+
+    override fun cancelNotification(todoId: String) {
+        // noop — kein Notification-Tray auf dieser Plattform
+    }
 }

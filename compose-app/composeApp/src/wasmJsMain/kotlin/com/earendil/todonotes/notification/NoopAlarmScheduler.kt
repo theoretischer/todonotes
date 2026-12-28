@@ -17,4 +17,8 @@ class NoopAlarmScheduler : AlarmScheduler {
     override fun cancelAlarm(todoId: String, dueAt: Long) {
         // noop
     }
+
+    override fun cancelNotification(todoId: String) {
+        // noop — keine Browser-Tray-Notifications an dieser Stelle
+    }
 }

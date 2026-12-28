@@ -31,7 +31,18 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "todo_alarms"
-        const val NOTIFICATION_ID = 1001
+
+        /**
+         * Notification-ID per Todo (todoId.hashCode()). Früher global 1001 —
+         * damit hat JEDE neue Erinnerung die vorherige GEÜBERSCHRIEBEN
+         * (Nutzer-Report: „bei mehreren Benachrichtigungen wird nur eine
+         * angezeigt, alte verschwinden“). Per-Todo-IDs: jede offene,
+         * fällige Aufgabe hält ihre EIGENE Notification in der Leiste bis
+         * „Erledigt“ — und der Launcher-Badge zählt sie automatisch mit.
+         */
+        internal fun notificationId(todoId: String): Int =
+            1000 + (todoId.hashCode() and 0x3FFFFFFF)  // >1000, Kollisionen extrem unwahrscheinlich
+
         const val ACTION_COMPLETE = "com.earendil.todonotes.ACTION_COMPLETE"
         const val EXTRA_TODO_ID = "todo_id"
     }
@@ -51,9 +62,10 @@ class AlarmReceiver : BroadcastReceiver() {
                     container.syncManager.sync()
                     Log.i("AlarmReceiver", "Todo $todoId abgehakt via Notification-Action")
                 }
-                // Notification erst JETZT entfernen — sie bleibt bis zur
-                // Erledigung im Benachrichtigungsmenü liegen (ongoing).
-                NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+                // Notification dieses TODOS entfernen (früher: globale ID 1001
+                // gecancelt — räumte auch ERINNERUNGEN ANDERER offener Todos
+                // weg, die dann nirgends mehr sichtbar waren).
+                NotificationManagerCompat.from(context).cancel(notificationId(todoId))
                 return
             }
         }
@@ -171,8 +183,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .build()
 
         try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-            Log.i("AlarmReceiver", "Notification gepostet (fullscreenIntent gesetzt)")
+            NotificationManagerCompat.from(context).notify(notificationId(todoId), notification)
+            Log.i("AlarmReceiver", "Notification gepostet id=${notificationId(todoId)} (fullscreenIntent=${style == 0})")
         } catch (se: SecurityException) {
             Log.e("AlarmReceiver", "POST_NOTIFICATIONS fehlt", se)
         }

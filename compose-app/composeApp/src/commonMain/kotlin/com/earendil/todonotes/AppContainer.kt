@@ -8,6 +8,7 @@ import com.earendil.todonotes.data.repo.FolderRepository
 import com.earendil.todonotes.data.repo.HabitRepository
 import com.earendil.todonotes.data.repo.LinkPreviewRepository
 import com.earendil.todonotes.data.repo.NoteRepository
+import com.earendil.todonotes.data.repo.nowMs
 import com.earendil.todonotes.data.repo.TodoRepository
 import com.earendil.todonotes.data.sync.AuthManager
 import com.earendil.todonotes.data.sync.SyncManager
@@ -37,7 +38,29 @@ class AppContainer(
     // Sync-Stack (M5) — vor Repos, damit diese markDirty() aufrufen können.
     val syncPrefs: SyncPrefs = SyncPrefs()
     val httpClient: HttpClient = createHttpClient()
-    val syncManager: SyncManager = SyncManager(database, syncPrefs, httpClient)
+    val syncManager: SyncManager = SyncManager(database, syncPrefs, httpClient) { todos ->
+        // Android-Teil des Sync-Hooks: Todos, die auf einem ANDEREN Gerät
+        // erledigt/gelöscht/geändert wurden — Tray-Notifications räumen
+        // und neue fällige planen, sonst bleibt die Erinnerung (und der
+        // Launcher-Badge) hier ewig stehen bzw. alarmiert nie.
+        // NoopAlarmScheduler (Desktop/Wasm) ignoriert das einfach.
+        for (t in todos) {
+            val done = t.completedAt != null || t.deletedAt != null
+            if (done) {
+                alarmScheduler.cancelAlarm(t.id, t.dueAt ?: 0L)
+                alarmScheduler.cancelNotification(t.id)
+            } else {
+                // Offen geblieben: ggf. neu planen (dueAt kann sich geändert
+                // haben, z.B. am PC verschoben). Cancel+Neuplan ist idempotent.
+                t.dueAt?.let { due ->
+                    if (due > nowMs()) {
+                        alarmScheduler.cancelAlarm(t.id, due)
+                        alarmScheduler.scheduleAlarm(due, t.id, t.title, t.notes, t.notificationStyle)
+                    }
+                }
+            }
+        }
+    }
     val authManager: AuthManager = AuthManager(syncPrefs, httpClient)
     val sseClient: SseClient = SseClient(httpClient, syncPrefs, syncManager)
 
