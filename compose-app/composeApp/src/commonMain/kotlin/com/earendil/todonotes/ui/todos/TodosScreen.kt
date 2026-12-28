@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -124,7 +125,9 @@ fun TodosScreen(
                     Row(Modifier.fillMaxWidth().weight(1f)) {
                         // Linke Spalte: zeitgesteuerte Todos (Überfällig … Später)
                         LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            // clipToBounds: Swipe-Rows verschwinden an der
+                            // Listenkante statt ueber den Navigator zu laufen
+                            modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds(),
                             contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -138,7 +141,7 @@ fun TodosScreen(
                         }
                         // Rechte Spalte: zeitlose Todos ("Kein Datum")
                         LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds(),
                             contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -219,7 +222,7 @@ fun TodosScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = listBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

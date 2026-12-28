@@ -231,26 +231,36 @@ fun QuickAddBar(
                         selected = recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE,
                         onClick = { showRecurrenceSheet = true }
                     )
-                    // M15b: Breitbild → Wiederholung als DropdownMenu am Knopf
-                    // (Mobile bleibt beim Bottom-Sheet, Samsung-Reminder-Stil).
-                    if (wideLayout) {
-                        DropdownMenu(
-                            expanded = showRecurrenceSheet,
-                            onDismissRequest = { showRecurrenceSheet = false }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .width(300.dp)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                RecurrenceEditor(
-                                    state = recurrenceState,
-                                    onStateChange = { recurrenceState = it },
-                                    showTitle = true
-                                )
+                    // M15b: Breitbild → Wiederholung als DIALOG am Knopf.
+                    // (1. Versuch: DropdownMenu mit scrollbarer Column — ging
+                    // auf Web nicht auf, Nutzer-Report. AlertDialog ist das
+                    // erprobte Muster: Datums-/Uhrzeit-Picker nutzen es und
+                    // funktionieren überall. Mobile bleibt beim Bottom-Sheet,
+                    // Samsung-Reminder-Stil.)
+                    if (wideLayout && showRecurrenceSheet) {
+                        AlertDialog(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            onDismissRequest = { showRecurrenceSheet = false },
+                            confirmButton = {
+                                TextButton(onClick = { showRecurrenceSheet = false }) {
+                                    Text("Fertig")
+                                }
+                            },
+                            title = { Text("Wiederholung") },
+                            text = {
+                                Column(
+                                    modifier = Modifier
+                                        .width(360.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    RecurrenceEditor(
+                                        state = recurrenceState,
+                                        onStateChange = { recurrenceState = it },
+                                        showTitle = false
+                                    )
+                                }
                             }
-                        }
+                        )
                     }
                 }
                 Box {
