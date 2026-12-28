@@ -1,5 +1,6 @@
 package com.earendil.todonotes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -219,7 +220,17 @@ fun TodoNotesApp(
     // < 600dp: BottomBar (Handy, unverändert)
     // 600–1199dp: NavigationRail links, Inhalt max 720dp zentriert
     // >= 1200dp: PermanentNavigationDrawer links, Inhalt max 1200dp zentriert
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    //
+    // BUG (Nutzer-Report „Hintergrund bleibt weiß"): Im Kompakt-Layout füllte
+    // der M3-Scaffold die Fensterfläche mit colorScheme.background — aber in
+    // den Rail/Drawer-Layouts gibt es KEINEN Scaffold mehr, der Compose-
+    // Canvas blieb TRANSPARENT und der weiße HTML-Body schien durch. Die
+    // Wurzel füllt den Hintergrund jetzt selbst (alle Layouts).
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         val compact = maxWidth < 600.dp
         val medium = !compact && maxWidth < 1200.dp
 
