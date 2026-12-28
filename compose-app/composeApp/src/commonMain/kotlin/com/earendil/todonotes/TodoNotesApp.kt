@@ -19,12 +19,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
@@ -164,6 +166,8 @@ fun TodoNotesApp(
 
     var currentTab by remember { mutableStateOf(Tab.Todos) }
     var showSettings by remember { mutableStateOf(false) }
+    // M15b: Drawer im Breitbild per Knopf auf Rail minimieren.
+    var drawerCollapsed by remember { mutableStateOf(false) }
 
     // ---- „Teilen mit der App" (M16) ----
     // sharedText (Container, von Android-MainActivity gesetzt) → einmalig
@@ -366,10 +370,87 @@ fun TodoNotesApp(
             }
         }
 
+        // ---- M15b: Overlays als Lambda ----
+        // Breitbild: INLINE im Content-Bereich neben dem Navigator
+        // (Desktop-Konvention — Navigator bleibt sichtbar/klickbar).
+        // Kompakt: Fullscreen über allem (Handy-Konvention).
+        val overlays: @Composable () -> Unit = {
+            if (showSettings) {
+                SettingsScreen(
+                    vm = authVm,
+                    onBack = { showSettings = false },
+                    themePref = themePref,
+                    onThemePrefChange = onThemePrefChange,
+                    onLogout = {
+                        showSettings = false
+                        container.sseClient.stop()
+                        authVm.logout()
+                        isAuthenticated = false
+                    },
+                    onWipeComplete = {
+                        // Nach Wipe: lokale DB leeren + ausloggen.
+                        showSettings = false
+                        container.sseClient.stop()
+                        container.appScope.launch { container.clearAllLocalData() }
+                        authVm.logout()
+                        isAuthenticated = false
+                    },
+                    onClearLinkCache = {
+                        container.appScope.launch { container.linkPreviewRepository.clearCache() }
+                    }
+                )
+            }
+
+            // Editor/Chat-Overlay
+            editorState?.let { target ->
+                if (target.isChat) {
+                    ChatScreen(
+                        noteId = target.id,
+                        initialTitle = target.initialTitle,
+                        vm = chatVm,
+                        onBack = { editorState = null },
+                        syncState = syncState,
+                        linkPreviews = container.linkPreviewRepository
+                    )
+                } else {
+                    NoteEditorScreen(
+                        noteId = target.id,
+                        isNew = target.isNew,
+                        initialTitle = target.initialTitle,
+                        initialBody = target.initialBody,
+                        vm = editorVm,
+                        onBack = { editorState = null },
+                        syncState = syncState
+                    )
+                }
+            }
+
+            // Zufriedenheits-Tracker-Detail.
+            // Habit live aus dem State → optimistic rating-Updates rendern sofort.
+            trackerDetailId?.let { id ->
+                val habit = habitsWithProgress.firstOrNull { it.habit.id == id }?.habit
+                // Reaktive Log-Liste für die Perioden-Grafik (HABIT-Typ).
+                val logs by remember(id) { habitVm.observeLogs(id) }.collectAsState(initial = emptyList())
+                if (habit != null) {
+                    TrackerDetailScreen(
+                        habit = habit,
+                        history = habitHistory.filter { it.habitId == id },
+                        logs = logs,
+                        onRatingChange = habitVm::changeRating,
+                        onLogHabit = habitVm::logHabit,
+                        onSetPeriodCount = habitVm::setPeriodCount,
+                        onEditHabit = habitVm::updateHabit,
+                        onBack = { trackerDetailId = null }
+                    )
+                }
+            }
+        }
+
         // ---- Die drei Layouts ----
         // Breit: Inhalt horizontal zentriert, max 720dp (Rail) bzw. 1200dp
-        // (Drawer) — Riesen-Breitwand nicht aufreissen.
-        val centeredContent: @Composable () -> Unit = {
+        // (Drawer) — Riesen-Breitwand nicht aufreissen. [showAvatar]: im
+        // Drawer-Modus AUS (Profil sitzt im Drawer), im Rail-Modus AN.
+        val centeredContent: @Composable (Boolean) -> Unit = { showAvatar ->
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
@@ -377,7 +458,10 @@ fun TodoNotesApp(
                         .widthIn(max = if (medium) 720.dp else 1200.dp)
                         .fillMaxHeight()
                 ) {
-                    screens(0.dp, true)
+                    screens(0.dp, showAvatar)
+                    // Overlays NACH den Screens = darüber, aber NUR im
+                    // Content-Bereich — der Navigator bleibt links sichtbar.
+                    overlays()
                 }
             }
         }
@@ -420,12 +504,24 @@ fun TodoNotesApp(
                 if (!shareActive) {
                     AppNavigationRail(currentTab = currentTab, onSelect = { currentTab = it })
                 }
-                Box(Modifier.weight(1f)) { centeredContent() }
+                Box(Modifier.weight(1f)) { centeredContent(true) }
             }
         } else {
-            // >= 1200dp: PermanentDrawer. Share-Session → Drawer weg.
+            // >= 1200dp: PermanentDrawer — per Knopf auf Rail minimierbar
+            // (mehr Platz fürs Overlay). Share-Session → Navigator weg.
             if (shareActive) {
-                centeredContent()
+                centeredContent(true)
+            } else if (drawerCollapsed) {
+                // Minimiert: Rail wie im Medium-Layout (+ Menü-Knopf zum
+                // Wieder-Aufklappen), schwebender Avatar wie im Rail-Modus.
+                Row(Modifier.fillMaxSize()) {
+                    AppNavigationRail(
+                        currentTab = currentTab,
+                        onSelect = { currentTab = it },
+                        onExpand = { drawerCollapsed = false }
+                    )
+                    Box(Modifier.weight(1f)) { centeredContent(true) }
+                }
             } else {
                 PermanentNavigationDrawer(
                     drawerContent = {
@@ -440,15 +536,19 @@ fun TodoNotesApp(
                                 avatarBytes = avatarBytes,
                                 displayName = profile?.displayName ?: profile?.username,
                                 onSelect = { currentTab = it },
-                                onProfileClick = { showSettings = true }
+                                onProfileClick = { showSettings = true },
+                                onCollapse = { drawerCollapsed = true }
                             )
                         }
                     }
                 ) {
-                    screens(0.dp, false)
+                    centeredContent(false)
                 }
             }
         }
+
+        // Kompakt: Overlays VOLLBILD über dem Scaffold (Handy-Konvention).
+        if (compact) overlays()
     }
 
     // System-Back: Overlays schließen statt App zu beenden (Android-Back-Taste).
@@ -457,76 +557,10 @@ fun TodoNotesApp(
         showSettings = false
     }
 
-    // Settings als Fullscreen-Overlay
-    if (showSettings) {
-        SettingsScreen(
-            vm = authVm,
-            onBack = { showSettings = false },
-            themePref = themePref,
-            onThemePrefChange = onThemePrefChange,
-            onLogout = {
-                showSettings = false
-                container.sseClient.stop()
-                authVm.logout()
-                isAuthenticated = false
-            },
-            onWipeComplete = {
-                // Nach Wipe: lokale DB leeren + ausloggen.
-                showSettings = false
-                container.sseClient.stop()
-                container.appScope.launch { container.clearAllLocalData() }
-                authVm.logout()
-                isAuthenticated = false
-            },
-            onClearLinkCache = {
-                container.appScope.launch { container.linkPreviewRepository.clearCache() }
-            }
-        )
-    }
+    // M15b: Settings/Editor/Chat/Tracker-Detail sind in das [overlays]-
+    // Lambda gewandert: INLINE neben dem Navigator (breit) bzw. Vollbild
+    // (kompakt). Hier bleiben nur die NICHT-visuellen Handler.
 
-    // Editor/Chat als Fullscreen-Overlay über dem Scaffold
-    editorState?.let { target ->
-        if (target.isChat) {
-            ChatScreen(
-                noteId = target.id,
-                initialTitle = target.initialTitle,
-                vm = chatVm,
-                onBack = { editorState = null },
-                syncState = syncState,
-                linkPreviews = container.linkPreviewRepository
-            )
-        } else {
-            NoteEditorScreen(
-                noteId = target.id,
-                isNew = target.isNew,
-                initialTitle = target.initialTitle,
-                initialBody = target.initialBody,
-                vm = editorVm,
-                onBack = { editorState = null },
-                syncState = syncState
-            )
-        }
-    }
-
-    // Zufriedenheits-Tracker-Detail als Fullscreen-Overlay.
-    // Habit live aus dem State → optimistic Rating-Updates rendern sofort.
-    trackerDetailId?.let { id ->
-        val habit = habitsWithProgress.firstOrNull { it.habit.id == id }?.habit
-        // Reaktive Log-Liste für die Perioden-Grafik (HABIT-Typ).
-        val logs by remember(id) { habitVm.observeLogs(id) }.collectAsState(initial = emptyList())
-        if (habit != null) {
-            TrackerDetailScreen(
-                habit = habit,
-                history = habitHistory.filter { it.habitId == id },
-                logs = logs,
-                onRatingChange = habitVm::changeRating,
-                onLogHabit = habitVm::logHabit,
-                onSetPeriodCount = habitVm::setPeriodCount,
-                onEditHabit = habitVm::updateHabit,
-                onBack = { trackerDetailId = null }
-            )
-        }
-    }
     // Gelöschter Tracker → Overlay schließen.
     LaunchedEffect(trackerDetailId, habitsWithProgress) {
         if (trackerDetailId != null &&
@@ -552,9 +586,18 @@ fun TodoNotesApp(
 @Composable
 private fun AppNavigationRail(
     currentTab: Tab,
-    onSelect: (Tab) -> Unit
+    onSelect: (Tab) -> Unit,
+    /** M15b: nur im minimierten Drawer-Modus gesetzt — Menü-Knopf
+     *  oben in der Rail zum Wieder-Aufklappen. */
+    onExpand: (() -> Unit)? = null
 ) {
-    NavigationRail {
+    NavigationRail(header = if (onExpand != null) {
+        {
+            IconButton(onClick = onExpand) {
+                Icon(Icons.Filled.Menu, contentDescription = "Navigator aufklappen")
+            }
+        }
+    } else null) {
         Tab.entries.forEach { tab ->
             NavigationRailItem(
                 selected = currentTab == tab,
@@ -581,14 +624,26 @@ private fun AppDrawerContent(
     avatarBytes: ByteArray?,
     displayName: String?,
     onSelect: (Tab) -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    /** M15b: Drawer auf Rail minimieren. */
+    onCollapse: () -> Unit
 ) {
     Column(Modifier.fillMaxHeight().padding(vertical = 16.dp)) {
-        Text(
-            "TodoNotes",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 28.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "TodoNotes",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onCollapse) {
+                Icon(Icons.Filled.Menu, contentDescription = "Navigator minimieren")
+            }
+        }
         Tab.entries.forEach { tab ->
             NavigationDrawerItem(
                 label = { Text(tab.label) },
