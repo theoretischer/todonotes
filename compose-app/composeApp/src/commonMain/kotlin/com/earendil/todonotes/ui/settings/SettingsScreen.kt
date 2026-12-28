@@ -36,6 +36,7 @@ import com.earendil.todonotes.ui.theme.filledTextFieldColors
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -84,7 +85,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onWipeComplete: () -> Unit = {},
-    onClearLinkCache: () -> Unit = {}
+    onClearLinkCache: () -> Unit = {},
+    /** M15: Darstellung system/hell/dunkel — client-lokal (SyncPrefs). */
+    themePref: String = "system",
+    onThemePrefChange: (String) -> Unit = {}
 ) {
     val profile by vm.profile.collectAsState()
     val error by vm.error.collectAsState()
@@ -160,6 +164,11 @@ fun SettingsScreen(
                         fetchAvatar = { userId -> vm.fetchUserAvatar(userId) }
                     )
                 }
+
+                ThemeSection(
+                    themePref = themePref,
+                    onThemePrefChange = onThemePrefChange
+                )
 
                 LinkCacheSection(onClearLinkCache = onClearLinkCache)
 
@@ -624,6 +633,47 @@ private fun CreateUserDialog(
 }
 
 // ---- Danger-Zone (Daten löschen) ----
+
+/** M15: Darstellungs-Schalter — system / hell / dunkel. Client-lokal,
+ *  gilt sofort (App-Wurzel recomposed). „System" fragt prefers-color-
+ *  scheme ab (Web) bzw. das OS-Theme (Android/Desktop). */
+@Composable
+private fun ThemeSection(
+    themePref: String,
+    onThemePrefChange: (String) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Darstellung", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Gilt nur auf diesem Gerät",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf(
+                    "system" to "System",
+                    "light" to "Hell",
+                    "dark" to "Dunkel"
+                ).forEach { (value, label) ->
+                    FilterChip(
+                        selected = themePref == value,
+                        onClick = { onThemePrefChange(value) },
+                        label = { Text(label) },
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun LinkCacheSection(onClearLinkCache: () -> Unit) {

@@ -88,7 +88,11 @@ import androidx.compose.foundation.layout.navigationBars
  */
 @Composable
 fun TodoNotesApp(
-    container: AppContainer
+    container: AppContainer,
+    /** M15: Client-lokale Darstellungs-Präferenz (system/light/dark) —
+     *  Schalter in den Einstellungen, Auflösung in App.kt (Wurzel). */
+    themePref: String = "system",
+    onThemePrefChange: (String) -> Unit = {}
 ) {
     // Auth-Gate: prüft beim Start ob eingeloggt → sonst Login/Setup.
     val authVm = remember { AuthViewModel(container.authManager, container.syncManager, container.syncPrefs, container.appScope) }
@@ -447,6 +451,8 @@ fun TodoNotesApp(
         SettingsScreen(
             vm = authVm,
             onBack = { showSettings = false },
+            themePref = themePref,
+            onThemePrefChange = onThemePrefChange,
             onLogout = {
                 showSettings = false
                 container.sseClient.stop()

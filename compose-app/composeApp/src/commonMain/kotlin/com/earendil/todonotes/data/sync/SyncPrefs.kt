@@ -34,6 +34,14 @@ class SyncPrefs(private val settings: Settings = Settings()) {
         get() = settings.getStringOrNull(KEY_USERNAME) ?: ""
         set(value) = settings.putString(KEY_USERNAME, value)
 
+    /** M15: Darstellungs-Präferenz — CLIENT-LOKAL, nicht pro Account und
+     *  NICHT gesynct: "system" (Default) | "light" | "dark".
+     *  Grund: isSystemInDarkTheme/prefers-color-scheme liefert auf Wasm je
+     *  nach Browser-Theme andere Werte — der Nutzer entscheidet selbst. */
+    var themePref: String
+        get() = settings.getStringOrNull(KEY_THEME_PREF) ?: THEME_SYSTEM
+        set(value) = settings.putString(KEY_THEME_PREF, value)
+
     var lastSyncedAt: Long
         get() = settings.getLongOrNull(KEY_LAST_SYNC) ?: 0L
         set(value) = settings.putLong(KEY_LAST_SYNC, value)
@@ -102,6 +110,10 @@ class SyncPrefs(private val settings: Settings = Settings()) {
         private const val KEY_USER_ID = "user_id"
         private const val KEY_USERNAME = "username"
         private const val KEY_LAST_SYNC = "last_synced_at"
+        private const val KEY_THEME_PREF = "theme_pref"
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
         private const val KEY_CLIENT_ID = "client_id"
         private const val KEY_LAST_RESULT = "last_sync_result"
         private const val KEY_LAST_SYNC_AT = "last_sync_at_wallclock"
