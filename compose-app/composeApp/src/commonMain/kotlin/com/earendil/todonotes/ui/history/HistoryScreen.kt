@@ -9,11 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,15 +99,31 @@ fun HistoryScreen(
                                     trailingContent = {
                                         val old = entry.count
                                         val new = entry.newRating ?: entry.count
-                                        Text(
-                                            "$old → $new",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = when {
-                                                new > old -> MaterialTheme.colorScheme.primary
-                                                new < old -> MaterialTheme.colorScheme.error
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
+                                        // → als Vektor-Icon (Unicode-Pfeil = Toffu-Risiko auf Web,
+                                        // s. NoteBodyReadOnly-Kommentar)
+                                        val changeColor = when {
+                                            new > old -> MaterialTheme.colorScheme.primary
+                                            new < old -> MaterialTheme.colorScheme.error
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "$old",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = changeColor
+                                            )
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.ArrowForward,
+                                                contentDescription = "zu",
+                                                tint = changeColor,
+                                                modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)
+                                            )
+                                            Text(
+                                                "$new",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = changeColor
+                                            )
+                                        }
                                     }
                                 )
                             } else {

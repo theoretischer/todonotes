@@ -1,10 +1,15 @@
 package com.earendil.todonotes
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -20,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.ui.AuthViewModel
 import com.earendil.todonotes.ui.ChatViewModel
@@ -196,51 +206,28 @@ fun TodoNotesApp(
     // Sync-Indikator für Editor/Chat (Save-Icon + Sekunden-Anzeige).
     val syncState by container.syncManager.syncState.collectAsState()
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            // M16: Während einer Share-Session („Teilen mit der App") KEINE
-            // Navigation — man soll die geteilte Aufgabe speichern oder eine
-            // Notiz dafür aussuchen, nicht versehentlich durch die App
-            // springen (Nutzer-Wunsch: BottomBar einfach verstecken).
-            if (!shareActive) NavigationBar(
-                // Bug 2 (Nutzer-Report): Am Handy sah man durch den System-Nav-
-                // Streifen (Zurück/Recents) hindurch die Aufgaben. Grund: der
-                // windowInsetsPadding-Modifier hob die GANZE NavigationBar-
-                // Surface über den Streifen — darunter lag nichts. Die M3-
-                // NavigationBar polstert nur ihren CONTENT (windowInsets-
-                // Parameter, Default: systemBars Bottom+Horizontal), die
-                // Surface füllt bis zum unteren Rand. Also Modifier weg,
-                // Default-Parameter greifen — Surface deckt den Streifen.
-                // (Nur ime bewusst NICHT: Tastatur schiebt sich drüber, M13.)
-                windowInsets = NavigationBarDefaults.windowInsets
+    // ---- M15a: Breitbild-Breakpoints (nach Breite, nicht Plattform) ----
+    // < 600dp: BottomBar (Handy, unverändert)
+    // 600–1199dp: NavigationRail links, Inhalt max 720dp zentriert
+    // >= 1200dp: PermanentNavigationDrawer links, Inhalt max 1200dp zentriert
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compact = maxWidth < 600.dp
+        val medium = !compact && maxWidth < 1200.dp
+
+        // Screen-Inhalt + Avatar — von allen drei Layouts genutzt (captured
+        // VMs/States). [bottomPadding] = Platz unten: compact = BottomBar-Höhe
+        // aus dem Scaffold, breit = 0 (Nav ist SEITLICH, kein Content drunter).
+        val screens: @Composable (Dp) -> Unit = { bottomPadding ->
+            // Todos-Tab: KEIN bottom-Padding — die Quick-Add-Box positioniert
+            // sich selbst mit max(ime, BottomBar-Höhe) (s. TodosScreen): so
+            // fährt sie beim Tastatur-Öffnen/-Schließen WEICH mit, ohne
+            // Sprung (die Liste bekommt ihr bottom-clearance via contentPadding).
+            // Andere Tabs: wie gehabt Content endet über der BottomBar.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = if (currentTab == Tab.Todos) 0.dp else bottomPadding)
             ) {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentTab == tab,
-                        onClick = { currentTab = tab },
-                        icon = {
-                            Icon(
-                                if (currentTab == tab) tab.selected else tab.unselected,
-                                contentDescription = tab.label
-                            )
-                        },
-                        label = { Text(tab.label) }
-                    )
-                }
-            }
-        }
-    ) { padding ->
-        // Todos-Tab: KEIN bottom-Padding — die Quick-Add-Box positioniert sich
-        // selbst mit max(ime, BottomBar-Höhe) (s. TodosScreen): so fährt sie beim
-        // Tastatur-Öffnen/-Schließen WEICH mit der Tastatur-Animation mit, ohne
-        // Sprung (die Liste bekommt ihr bottom-clearance via contentPadding).
-        // Andere Tabs: wie gehabt Content endet über der BottomBar.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(bottom = if (currentTab == Tab.Todos) 0.dp else padding.calculateBottomPadding())
-        ) {
             when (currentTab) {
                 Tab.Todos -> TodosScreen(
                     todos = openTodos,
@@ -255,8 +242,9 @@ fun TodoNotesApp(
                     onCompleteTodo = todoVm::completeTodo,
                     onDeleteTodo = todoVm::deleteTodo,
                     modifier = Modifier.fillMaxSize(),
-                    // NavBar-Höhe (px) für die Quick-Add-Position (max mit ime).
-                    bottomBarPadding = with(LocalDensity.current) { padding.calculateBottomPadding().toPx().toInt() },
+                    // NavBar-Höhe (px) für die Quick-Add-Position (max mit
+                    // ime). Breit: 0 — Nav ist seitlich, keine BottomBar.
+                    bottomBarPadding = with(LocalDensity.current) { bottomPadding.toPx().toInt() },
                     // M16 Share: Prefill (einmalig) + Notebook-Knopf,
                     // solange die Session läuft (shareActive).
                     sharedPrefill = sharePrefill,
@@ -348,6 +336,76 @@ fun TodoNotesApp(
                     .statusBarsPadding()
                     .padding(end = 16.dp, top = 12.dp)  // M14: mehr Luft zur Statusleiste
             )
+            }
+        }
+
+        // ---- Die drei Layouts ----
+        // Breit: Inhalt horizontal zentriert, max 720dp (Rail) bzw. 1200dp
+        // (Drawer) — Riesen-Breitwand nicht aufreissen.
+        val centeredContent: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = if (medium) 720.dp else 1200.dp)
+                        .fillMaxHeight()
+                ) {
+                    screens(0.dp)
+                }
+            }
+        }
+
+        if (compact) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    // M16: Während einer Share-Session KEINE Navigation — man
+                    // soll die geteilte Aufgabe speichern oder eine Notiz dafür
+                    // aussuchen, nicht versehentlich durch die App springen.
+                    if (!shareActive) NavigationBar(
+                        // Bug 2: windowInsetsPadding auf dem Modifier hob die
+                        // GANZE Surface über den System-Nav-Streifen (durchs-
+                        // achten). M3-NavigationBar polstert nur ihren CONTENT
+                        // (windowInsets-Parameter) — Surface füllt bis zum Rand.
+                        windowInsets = NavigationBarDefaults.windowInsets
+                    ) {
+                        Tab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = currentTab == tab,
+                                onClick = { currentTab = tab },
+                                icon = {
+                                    Icon(
+                                        if (currentTab == tab) tab.selected else tab.unselected,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label) }
+                            )
+                        }
+                    }
+                }
+            ) { padding ->
+                screens(padding.calculateBottomPadding())
+            }
+        } else if (medium) {
+            // 600–1199dp: Rail links. Share-Session → Rail weg wie die BottomBar.
+            Row(Modifier.fillMaxSize()) {
+                if (!shareActive) {
+                    AppNavigationRail(currentTab = currentTab, onSelect = { currentTab = it })
+                }
+                Box(Modifier.weight(1f)) { centeredContent() }
+            }
+        } else {
+            // >= 1200dp: PermanentDrawer. Share-Session → Drawer weg.
+            if (shareActive) {
+                centeredContent()
+            } else {
+                PermanentNavigationDrawer(
+                    drawerContent = { AppDrawerContent(currentTab) { currentTab = it } }
+                ) {
+                    centeredContent()
+                }
+            }
         }
     }
 
@@ -442,6 +500,59 @@ fun TodoNotesApp(
     // gewinnt, solange die Session läuft.
     BackHandler(enabled = shareActive) {
         finishShare()
+    }
+}
+
+/** M15a: NavigationRail für 600–1199dp (Tablets/Handy quer).
+ *  Gleiche 4 Tabs wie die BottomBar, gleiche Icons — nur vertikal links. */
+@Composable
+private fun AppNavigationRail(
+    currentTab: Tab,
+    onSelect: (Tab) -> Unit
+) {
+    NavigationRail {
+        Tab.entries.forEach { tab ->
+            NavigationRailItem(
+                selected = currentTab == tab,
+                onClick = { onSelect(tab) },
+                icon = {
+                    Icon(
+                        if (currentTab == tab) tab.selected else tab.unselected,
+                        contentDescription = tab.label
+                    )
+                },
+                label = { Text(tab.label) }
+            )
+        }
+    }
+}
+
+/** M15a: PermanentDrawer-Inhalt für >= 1200dp (Desktop/große Tablets).
+ *  Desktop-üblich: App-Titel über den Einträgen, alles klickbar mit Label. */
+@Composable
+private fun AppDrawerContent(
+    currentTab: Tab,
+    onSelect: (Tab) -> Unit
+) {
+    Column(Modifier.padding(vertical = 16.dp)) {
+        Text(
+            "TodoNotes",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp)
+        )
+        Tab.entries.forEach { tab ->
+            NavigationDrawerItem(
+                label = { Text(tab.label) },
+                selected = currentTab == tab,
+                onClick = { onSelect(tab) },
+                icon = {
+                    Icon(
+                        if (currentTab == tab) tab.selected else tab.unselected,
+                        contentDescription = tab.label
+                    )
+                }
+            )
+        }
     }
 }
 

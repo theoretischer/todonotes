@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
@@ -584,16 +585,32 @@ private fun SatisfactionSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    "$old → $new",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = when {
-                        up -> MaterialTheme.colorScheme.primary
-                        new < old -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
-                )
+                // → als Vektor-Icon (Unicode-Pfeil = Toffu-Risiko auf Web)
+                val changeColor = when {
+                    up -> MaterialTheme.colorScheme.primary
+                    new < old -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "$old",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = changeColor
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "zu",
+                        tint = changeColor,
+                        modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)
+                    )
+                    Text(
+                        "$new",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = changeColor
+                    )
+                }
             }
         }
     }

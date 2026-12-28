@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
@@ -352,11 +353,14 @@ private fun TodoRow(
             }
 
             if (todo.recurrence != null) {
-                Text(
-                    "↻",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 8.dp)
+                // Bug-Report (Web): Das Unicode-Zeichen „↻“ (U+21BB) zeigte
+                // auf dem Web-Client ein LEERES KÄSTCHEN (Toffu — Skia-Font
+                // hat das Glyph nicht). Vektor-Icon statt Text-Zeichen:
+                Icon(
+                    Icons.Filled.Autorenew,
+                    contentDescription = "Wiederholt sich",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp).size(18.dp)
                 )
             }
     }
