@@ -56,6 +56,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -88,6 +89,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.entity.ChatMessage
 import com.earendil.todonotes.data.repo.dayOfYearAndYear
@@ -121,7 +123,10 @@ fun ChatScreen(
     syncState: com.earendil.todonotes.data.sync.SyncManager.SyncState =
         com.earendil.todonotes.data.sync.SyncManager.SyncState(),
     /** F7: Link-Vorschauen in den Blasen (null = Feature aus). */
-    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null
+    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null,
+    /** M15b: Breitbild (Overlay neben dem Navigator) — TopBar in
+     *  Seitenfarbe, Chat in zentrierter 800dp-Spalte. */
+    wideLayout: Boolean = false
 ) {
     val state by vm.state.collectAsState()
     val messages by vm.messages.collectAsState()
@@ -255,14 +260,29 @@ fun ChatScreen(
                         syncState = syncState,
                         modifier = Modifier.padding(end = 12.dp)
                     )
-                }
+                },
+                // M15b (Breitbild): TopBar in SEITEN-Hintergrundfarbe — kein
+                // aufgesetzter Kasten (Nutzer-Report).
+                colors = if (wideLayout)
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                else TopAppBarDefaults.topAppBarColors()
             )
         },
         bottomBar = {
+            // M15b: Eingabeleiste in derselben zentrierten 800dp-Spalte
+            // wie die Blasen (Breitbild).
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
             Column(
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.ime.union(WindowInsets.navigationBars)
-                )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = if (wideLayout) 800.dp else Dp.Unspecified)
             ) {
                 quotingMessage?.let { quote ->
                     QuotePreviewBar(
@@ -282,6 +302,7 @@ fun ChatScreen(
                     }
                 )
             }
+            }
         }
     ) { padding ->
         if (!state.loaded) {
@@ -291,11 +312,15 @@ fun ChatScreen(
             return@Scaffold
         }
 
+        // M15b (Breitbild): Chat in zentrierter 800dp-Spalte (Claude-Plan
+        // „gemeinsame Inhaltsspalte“) — Blasen + Eingabeleiste gleiche Breite.
+        Box(Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .widthIn(max = if (wideLayout) 800.dp else Dp.Unspecified)
+                .align(Alignment.TopCenter),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -330,6 +355,7 @@ fun ChatScreen(
                     )
                 }
             }
+        }
         }
     }
 

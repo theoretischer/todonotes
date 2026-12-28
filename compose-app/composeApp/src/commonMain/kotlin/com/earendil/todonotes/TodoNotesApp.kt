@@ -1,6 +1,16 @@
 package com.earendil.todonotes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -10,12 +20,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
@@ -31,9 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -48,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -223,7 +234,7 @@ fun TodoNotesApp(
     // ---- M15a: Breitbild-Breakpoints (nach Breite, nicht Plattform) ----
     // < 600dp: BottomBar (Handy, unverändert)
     // 600–1199dp: NavigationRail links, Inhalt max 720dp zentriert
-    // >= 1200dp: PermanentNavigationDrawer links, Inhalt max 1200dp zentriert
+    // >= 1200dp: EIGENE animierte Sidebar links (240<->80dp), Inhalt max 1200dp zentriert
     //
     // BUG (Nutzer-Report „Hintergrund bleibt weiß"): Im Kompakt-Layout füllte
     // der M3-Scaffold die Fensterfläche mit colorScheme.background — aber in
@@ -237,6 +248,9 @@ fun TodoNotesApp(
     ) {
         val compact = maxWidth < 600.dp
         val medium = !compact && maxWidth < 1200.dp
+        // M15b: Overlays im Breitbild ohne aufgesetzten Top-Bar-Kasten
+        // (Farbe = Seitenhintergrund) und mit gedeckelter Inhaltsspalte.
+        val wide = !compact
 
         // Screen-Inhalt + Avatar — von allen drei Layouts genutzt (captured
         // VMs/States). [bottomPadding] = Platz unten: compact = BottomBar-Höhe
@@ -410,7 +424,8 @@ fun TodoNotesApp(
                         vm = chatVm,
                         onBack = { editorState = null },
                         syncState = syncState,
-                        linkPreviews = container.linkPreviewRepository
+                        linkPreviews = container.linkPreviewRepository,
+                        wideLayout = wide
                     )
                 } else {
                     NoteEditorScreen(
@@ -420,7 +435,8 @@ fun TodoNotesApp(
                         initialBody = target.initialBody,
                         vm = editorVm,
                         onBack = { editorState = null },
-                        syncState = syncState
+                        syncState = syncState,
+                        wideLayout = wide
                     )
                 }
             }
@@ -440,7 +456,8 @@ fun TodoNotesApp(
                         onLogHabit = habitVm::logHabit,
                         onSetPeriodCount = habitVm::setPeriodCount,
                         onEditHabit = habitVm::updateHabit,
-                        onBack = { trackerDetailId = null }
+                        onBack = { trackerDetailId = null },
+                        wideLayout = wide
                     )
                 }
             }
@@ -458,10 +475,22 @@ fun TodoNotesApp(
                         .widthIn(max = if (medium) 720.dp else 1200.dp)
                         .fillMaxHeight()
                 ) {
-                    screens(0.dp, showAvatar)
-                    // Overlays NACH den Screens = darüber, aber NUR im
-                    // Content-Bereich — der Navigator bleibt links sichtbar.
-                    overlays()
+                    // M15b-Rest: Notiz-Editor/Chat im Drawer-Layout NEBEN
+                    // der Liste (300dp) statt darüber — Notizen wechseln ohne
+                    // Zurück-Pfeil (Claude-Plan, Nutzer-Wunsch).
+                    if (!medium && currentTab == Tab.Notes && editorState != null) {
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.width(300.dp).fillMaxHeight()) {
+                                screens(0.dp, false)
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight()) { overlays() }
+                        }
+                    } else {
+                        screens(0.dp, showAvatar)
+                        // Overlays NACH den Screens = darüber, aber NUR im
+                        // Content-Bereich — der Navigator bleibt links sichtbar.
+                        overlays()
+                    }
                 }
             }
         }
@@ -507,42 +536,24 @@ fun TodoNotesApp(
                 Box(Modifier.weight(1f)) { centeredContent(true) }
             }
         } else {
-            // >= 1200dp: PermanentDrawer — per Knopf auf Rail minimierbar
-            // (mehr Platz fürs Overlay). Share-Session → Navigator weg.
+            // >= 1200dp: EIGENE animierte Seitenleiste (M15c-Polish) —
+            // statt Komponentenwechsel PermanentDrawer<->Rail eine
+            // Selbstbau-Leiste, deren Breite 240dp <-> 80dp animiert.
+            // Share-Session → Navigator weg.
             if (shareActive) {
                 centeredContent(true)
-            } else if (drawerCollapsed) {
-                // Minimiert: Rail wie im Medium-Layout (+ Menü-Knopf zum
-                // Wieder-Aufklappen), schwebender Avatar wie im Rail-Modus.
-                Row(Modifier.fillMaxSize()) {
-                    AppNavigationRail(
-                        currentTab = currentTab,
-                        onSelect = { currentTab = it },
-                        onExpand = { drawerCollapsed = false }
-                    )
-                    Box(Modifier.weight(1f)) { centeredContent(true) }
-                }
             } else {
-                PermanentNavigationDrawer(
-                    drawerContent = {
-                        // M3-Konvention: Drawer-Inhalt MUSS eine feste Breite
-                        // haben (PermanentDrawerSheet + width). Ohne sie misst
-                        // der Drawer seine Breite am Inhalt — die Items füllen
-                        // dann die GESAMTE Fensterbreite und dem Content bleibt
-                        // nichts (Nutzer-Report: nur weißer Screen + Reiter).
-                        PermanentDrawerSheet(modifier = Modifier.width(240.dp)) {
-                            AppDrawerContent(
-                                currentTab = currentTab,
-                                avatarBytes = avatarBytes,
-                                displayName = profile?.displayName ?: profile?.username,
-                                onSelect = { currentTab = it },
-                                onProfileClick = { showSettings = true },
-                                onCollapse = { drawerCollapsed = true }
-                            )
-                        }
-                    }
-                ) {
-                    centeredContent(false)
+                Row(Modifier.fillMaxSize()) {
+                    AppSidebar(
+                        currentTab = currentTab,
+                        avatarBytes = avatarBytes,
+                        displayName = profile?.displayName ?: profile?.username,
+                        onSelect = { currentTab = it },
+                        onProfileClick = { showSettings = true },
+                        collapsed = drawerCollapsed,
+                        onToggleCollapse = { drawerCollapsed = !drawerCollapsed }
+                    )
+                    Box(Modifier.weight(1f)) { centeredContent(false) }
                 }
             }
         }
@@ -586,18 +597,9 @@ fun TodoNotesApp(
 @Composable
 private fun AppNavigationRail(
     currentTab: Tab,
-    onSelect: (Tab) -> Unit,
-    /** M15b: nur im minimierten Drawer-Modus gesetzt — Menü-Knopf
-     *  oben in der Rail zum Wieder-Aufklappen. */
-    onExpand: (() -> Unit)? = null
+    onSelect: (Tab) -> Unit
 ) {
-    NavigationRail(header = if (onExpand != null) {
-        {
-            IconButton(onClick = onExpand) {
-                Icon(Icons.Filled.Menu, contentDescription = "Navigator aufklappen")
-            }
-        }
-    } else null) {
+    NavigationRail {
         Tab.entries.forEach { tab ->
             NavigationRailItem(
                 selected = currentTab == tab,
@@ -614,77 +616,162 @@ private fun AppNavigationRail(
     }
 }
 
-/** M15a: PermanentDrawer-Inhalt für >= 1200dp (Desktop/große Tablets).
- *  Desktop-üblich: App-Titel über den Einträgen, unten das Profil
- *  (Avatar + Name → Einstellungen) — ersetzt den schwebenden Avatar oben
- *  rechts, der im Breitbild die Quick-Add-Bar überlappte. */
+/** M15c: EIGENE animierte Seitenleiste für >= 1200dp — ersetzt den
+ *  PermanentNavigationDrawer/Rail-Komponentenwechsel. Breite animiert
+ *  240dp <-> 80dp (250ms), Pille-Selektion mit 12dp Randabstand statt
+ *  am Kanten klebend (Nutzer-Report), alle Icons auf einer Linie mit
+ *  „TodoNotes“ und dem Profil-Avatar (x = 28dp), MenuOpen-Icon statt
+ *  Burger (Nutzer-Report „burger sieht ass aus“). */
 @Composable
-private fun AppDrawerContent(
+private fun AppSidebar(
     currentTab: Tab,
     avatarBytes: ByteArray?,
     displayName: String?,
     onSelect: (Tab) -> Unit,
     onProfileClick: () -> Unit,
-    /** M15b: Drawer auf Rail minimieren. */
-    onCollapse: () -> Unit
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit
 ) {
-    Column(Modifier.fillMaxHeight().padding(vertical = 16.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 28.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "TodoNotes",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onCollapse) {
-                Icon(Icons.Filled.Menu, contentDescription = "Navigator minimieren")
+    val width by animateDpAsState(
+        targetValue = if (collapsed) 80.dp else 240.dp,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "sidebar-width"
+    )
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(width)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        // Kopf: Titel + Minimieren (breit) / Aufklappen-Knopf (schmal).
+        Crossfade(targetState = collapsed, animationSpec = tween(200), label = "sidebar-head") { isCollapsed ->
+            if (isCollapsed) {
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconButton(onClick = onToggleCollapse) {
+                        Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator aufklappen")
+                    }
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 28.dp, end = 12.dp, top = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "TodoNotes",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onToggleCollapse) {
+                        Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator minimieren")
+                    }
+                }
             }
         }
         Tab.entries.forEach { tab ->
-            NavigationDrawerItem(
-                label = { Text(tab.label) },
+            SidebarItem(
+                label = tab.label,
+                icon = if (currentTab == tab) tab.selected else tab.unselected,
                 selected = currentTab == tab,
-                onClick = { onSelect(tab) },
-                icon = {
-                    Icon(
-                        if (currentTab == tab) tab.selected else tab.unselected,
-                        contentDescription = tab.label
-                    )
-                }
+                collapsed = collapsed,
+                onClick = { onSelect(tab) }
             )
         }
         Spacer(Modifier.weight(1f))
-        // Profil unten im Drawer: Avatar + Name, Tap öffnet Einstellungen.
-        Surface(
-            onClick = onProfileClick,
-            shape = CircleShape,
-            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+        // Profil unten: breit = Zeile (Avatar + Name), schmal = Avatar allein.
+        if (collapsed) {
+            Box(
+                Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                AvatarImage(
-                    bitmap = rememberImageBitmap(avatarBytes),
-                    displayName = displayName,
-                    sizeDp = 36
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        displayName ?: "Einstellungen",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
+                Surface(
+                    onClick = onProfileClick,
+                    shape = CircleShape,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    AvatarImage(
+                        bitmap = rememberImageBitmap(avatarBytes),
+                        displayName = displayName,
+                        sizeDp = 40
                     )
-                    Text(
-                        "Einstellungen",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            }
+        } else {
+            Surface(
+                onClick = onProfileClick,
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AvatarImage(
+                        bitmap = rememberImageBitmap(avatarBytes),
+                        displayName = displayName,
+                        sizeDp = 36
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            displayName ?: "Einstellungen",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Einstellungen",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** M15c: Tab-Eintrag der Seitenleiste — M3-Spec-Pille (56dp hoch,
+ *  28dp-Radius, secondaryContainer) mit 12dp Randabstand, Label
+ *  blendet beim Zusammenklappen weich aus. */
+@Composable
+private fun SidebarItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    collapsed: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .fillMaxWidth()
+            .height(56.dp)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start
+        ) {
+            Icon(icon, contentDescription = label)
+            AnimatedVisibility(
+                visible = !collapsed,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                Row {
+                    Spacer(Modifier.width(12.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

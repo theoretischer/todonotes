@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.entity.CadenceType
 import com.earendil.todonotes.data.entity.Habit
@@ -61,7 +62,10 @@ fun TrackerDetailScreen(
     onLogHabit: (String) -> Unit = {},
     onSetPeriodCount: (String, Long, Long, Int) -> Unit = { _, _, _, _ -> },
     onEditHabit: (String, HabitFormData) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** M15b: Breitbild (Overlay neben dem Navigator) — TopBar in
+     *  Seitenfarbe, Inhalt in zentrierter 800dp-Spalte. */
+    wideLayout: Boolean = false
 ) {
     var showEdit by remember { mutableStateOf(false) }
 
@@ -90,16 +94,29 @@ fun TrackerDetailScreen(
                     IconButton(onClick = { showEdit = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Bearbeiten")
                     }
-                }
+                },
+                // M15b (Breitbild): TopBar in SEITEN-Hintergrundfarbe — kein
+                // aufgesetzter Kasten (Nutzer-Report).
+                colors = if (wideLayout)
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                else TopAppBarDefaults.topAppBarColors()
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
+        // M15b (Breitbild): Inhalt in zentrierter 800dp-Spalte (Claude-Plan).
+        Box(
+            Modifier
                 .fillMaxSize()
                 .padding(padding)
-                // M14m: Bottom-Navigation/Systemleiste nicht überlappen.
                 .windowInsetsPadding(WindowInsets.navigationBars)
+        ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxHeight()
+                .widthIn(max = if (wideLayout) 800.dp else Dp.Unspecified)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
@@ -121,6 +138,7 @@ fun TrackerDetailScreen(
                 )
             }
             Spacer(Modifier.height(32.dp))
+        }
         }
     }
 

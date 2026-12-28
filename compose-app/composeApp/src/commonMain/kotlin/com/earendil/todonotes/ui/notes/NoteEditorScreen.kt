@@ -10,11 +10,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -45,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.richtext.ListType
 import com.earendil.todonotes.data.richtext.NoteTextBody
@@ -162,7 +166,10 @@ fun NoteEditorScreen(
     initialTitle: String? = null,
     initialBody: String? = null,
     syncState: com.earendil.todonotes.data.sync.SyncManager.SyncState =
-        com.earendil.todonotes.data.sync.SyncManager.SyncState()
+        com.earendil.todonotes.data.sync.SyncManager.SyncState(),
+    /** M15b: Breitbild (Overlay neben dem Navigator) — TopBar in
+     *  Seitenfarbe, Inhalt in zentrierter 800dp-Spalte. */
+    wideLayout: Boolean = false
 ) {
     val state by vm.state.collectAsState()
 
@@ -518,7 +525,15 @@ fun NoteEditorScreen(
                         syncState = syncState,
                         modifier = Modifier.padding(end = 12.dp)
                     )
-                }
+                },
+                // M15b (Breitbild): TopBar in SEITEN-Hintergrundfarbe — sonst
+                // wirkt sie wie ein aufgesetzter Kasten, der vor dem
+                // Navigator und dem rechten Rand aufhört (Nutzer-Report).
+                colors = if (wideLayout)
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                else TopAppBarDefaults.topAppBarColors()
             )
         },
         bottomBar = {
@@ -550,19 +565,15 @@ fun NoteEditorScreen(
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
+        // M15b (Breitbild): Titel und Text in einer gemeinsamen zentrierten
+        // Spalte (max 800dp) — Claude-Plan („gemeinsame Inhaltsspalte“).
+        // Tap-Fläche (→ Edit-Modus) bleibt die GANZE Fläche, auch neben der
+        // Spalte.
+        Box(
+            Modifier
                 .fillMaxSize()
                 .padding(padding)
-                // KEIN imePadding() hier: Die Format-Leiste in der BottomBar
-                // hat bereits windowInsetsPadding(ime) — das Scaffold hebt den
-                // Content damit ueber die Tastatur. Ein ZUSAETZLICHES imePadding
-                // wuerde die Tastatur-Hoehe DOPPELT abziehen → Mini-Viewport →
-                // bringIntoView scrollt weit uebers Ziel (Nutzer-Report).
-                .padding(horizontal = 16.dp)
-                .onGloballyPositioned { editorViewportH = it.size.height }
-                .verticalScroll(editorScroll)
-                // Bugs 2+3: Tap-Flaeche ist jetzt die GANZE Column (fuellt den
+                // Bugs 2+3: Tap-Flaeche ist die GANZE Column (fuellt den
                 // Screen) — unter dem geschriebenen Text tippen geht auch in
                 // den Edit-Modus. Kein clickable mehr auf dem Lese-Block:
                 // kein Ripple/Hover-Layer mehr (die eckige Markierung am
@@ -581,6 +592,20 @@ fun NoteEditorScreen(
                         }
                     }
                 }
+        ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = if (wideLayout) 800.dp else Dp.Unspecified)
+                .fillMaxHeight()
+                // KEIN imePadding() hier: Die Format-Leiste in der BottomBar
+                // hat bereits windowInsetsPadding(ime) — das Scaffold hebt den
+                // Content damit ueber die Tastatur. Ein ZUSAETZLICHES imePadding
+                // wuerde die Tastatur-Hoehe DOPPELT abziehen → Mini-Viewport →
+                // bringIntoView scrollt weit uebers Ziel (Nutzer-Report).
+                .padding(horizontal = 16.dp)
+                .onGloballyPositioned { editorViewportH = it.size.height }
+                .verticalScroll(editorScroll)
         ) {
             Spacer(Modifier.height(4.dp))
 
@@ -668,6 +693,7 @@ fun NoteEditorScreen(
             }
 
             Spacer(Modifier.height(80.dp))
+        }
         }
     }
 }
