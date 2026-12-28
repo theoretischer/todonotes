@@ -764,14 +764,6 @@ private fun SidebarHead(
             animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
             label = "sidebar-head-button"
         )
-        // Nutzer-Wunsch: Icon GROSS in der minimierten Leiste, KLEIN
-        // ausgefahren — mit derselben sauberen Tween-Animation wie die
-        // Breite (48dp-Touchziel des IconButton bleibt).
-        val headIconSize by animateDpAsState(
-            targetValue = if (collapsed) 32.dp else 20.dp,
-            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-            label = "sidebar-head-icon"
-        )
         IconButton(
             onClick = onToggleCollapse,
             modifier = Modifier
@@ -780,8 +772,7 @@ private fun SidebarHead(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.MenuOpen,
-                contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren",
-                modifier = Modifier.size(headIconSize)
+                contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren"
             )
         }
     }
@@ -816,19 +807,34 @@ private fun SidebarProfile(
                 .height(56.dp)
                 .clipToBounds()
         ) {
+            // Nutzer-Wunsch: Avatar GROSS (48dp) und mittig in der
+            // minimierten Leiste, klein (36dp) auf der x=28-Linie wenn
+            // ausgefahren — saubere Schrumpf/Wachs-Animation synchron zur
+            // Breite (Start-Padding animiert mit: 16 -> 4, so sitzt der
+            // 48er exakt mittig in der 56er-Pille).
+            val avatarSize by animateDpAsState(
+                targetValue = if (collapsed) 48.dp else 36.dp,
+                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                label = "profile-avatar-size"
+            )
+            val avatarStart by animateDpAsState(
+                targetValue = if (collapsed) 4.dp else 16.dp,
+                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                label = "profile-avatar-start"
+            )
             Row(
                 // End-Padding nur 4dp (statt 16): Zusammengeklappt bleiben
-                // der Pille exakt 56-16-4 = 36dp fuer den Avatar — mit 16
-                // waere der 36er-Avatar auf 24dp Breite GEQUETSCHT worden
+                // der Pille exakt 56-4-4 = 48dp fuer den Avatar — mit 16
+                // waere der Avatar auf 24dp Breite GEQUETSCHT worden
                 // (Ellipse + sichtbarer Rest des ausblendenden Namens,
                 // Nutzer-Report).
-                Modifier.padding(start = 16.dp, end = 4.dp),
+                Modifier.padding(start = avatarStart, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AvatarImage(
                     bitmap = rememberImageBitmap(avatarBytes),
                     displayName = displayName,
-                    sizeDp = 36
+                    sizeDp = avatarSize.value.toInt()
                 )
                 AnimatedVisibility(
                     visible = !collapsed,
