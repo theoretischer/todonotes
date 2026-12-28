@@ -33,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Edit
@@ -45,8 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -183,6 +180,10 @@ fun TodoNotesApp(
 
     var currentTab by remember { mutableStateOf(Tab.Todos) }
     var showSettings by remember { mutableStateOf(false) }
+    // Tab, auf dem Settings geöffnet wurde — Overlays „parken“ pro Tab:
+    // Beim Wechsel verschwinden sie, bei Rückkehr sind sie wieder da
+    // (Nutzer-Wunsch).
+    var settingsTab by remember { mutableStateOf<Tab?>(null) }
     // M15b: Drawer im Breitbild per Knopf auf Rail minimieren.
     var drawerCollapsed by remember { mutableStateOf(false) }
     // M15b: Breite der Notizliste im Seiten-Layout (per Maus ziehbar).
@@ -382,7 +383,7 @@ fun TodoNotesApp(
                 AvatarTopRight(
                     avatarBytes = avatarBytes,
                     displayName = profile?.displayName ?: profile?.username,
-                    onClick = { showSettings = true },
+                    onClick = { showSettings = true; settingsTab = currentTab },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
@@ -396,8 +397,12 @@ fun TodoNotesApp(
         // Breitbild: INLINE im Content-Bereich neben dem Navigator
         // (Desktop-Konvention — Navigator bleibt sichtbar/klickbar).
         // Kompakt: Fullscreen über allem (Handy-Konvention).
+        // Overlays „parken“ pro Tab (Nutzer-Wunsch): Editor/Chat nur auf
+        // Notizen sichtbar, Tracker nur auf Gewohnheiten, Settings nur auf
+        // dem Tab, von dem aus sie geöffnet wurden — Tab-Wechsel blendet
+        // sie aus, Rückkehr blendet sie (mit Inhalt) wieder ein.
         val overlays: @Composable () -> Unit = {
-            if (showSettings) {
+            if (showSettings && currentTab == settingsTab) {
                 SettingsScreen(
                     vm = authVm,
                     onBack = { showSettings = false },
@@ -423,8 +428,8 @@ fun TodoNotesApp(
                 )
             }
 
-            // Editor/Chat-Overlay
-            editorState?.let { target ->
+            // Editor/Chat-Overlay — nur auf dem Notizen-Tab sichtbar.
+            if (currentTab == Tab.Notes) editorState?.let { target ->
                 if (target.isChat) {
                     ChatScreen(
                         noteId = target.id,
@@ -449,9 +454,9 @@ fun TodoNotesApp(
                 }
             }
 
-            // Zufriedenheits-Tracker-Detail.
+            // Zufriedenheits-Tracker-Detail — nur auf dem Gewohnheiten-Tab.
             // Habit live aus dem State → optimistic rating-Updates rendern sofort.
-            trackerDetailId?.let { id ->
+            if (currentTab == Tab.Habits) trackerDetailId?.let { id ->
                 val habit = habitsWithProgress.firstOrNull { it.habit.id == id }?.habit
                 // Reaktive Log-Liste für die Perioden-Grafik (HABIT-Typ).
                 val logs by remember(id) { habitVm.observeLogs(id) }.collectAsState(initial = emptyList())
@@ -581,12 +586,26 @@ fun TodoNotesApp(
                 screens(padding.calculateBottomPadding(), true)
             }
         } else if (medium) {
-            // 600–1199dp: Rail links. Share-Session → Rail weg wie die BottomBar.
-            Row(Modifier.fillMaxSize()) {
-                if (!shareActive) {
-                    AppNavigationRail(currentTab = currentTab, onSelect = { currentTab = it })
+            // 600–1199dp: NUN AUCH die neue AppSidebar (Nutzer-Entscheid:
+            // keine Differenzierung mehr zur Breitwand — die Leiste lässt
+            // sich ja einklappen). Profil unten in der Leiste → KEIN
+            // schwebender Avatar mehr. Share-Session → Leiste weg wie die
+            // BottomBar (dann Floating-Avatar als Profil-Ersatz).
+            if (shareActive) {
+                centeredContent(true)
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    AppSidebar(
+                        currentTab = currentTab,
+                        avatarBytes = avatarBytes,
+                        displayName = profile?.displayName ?: profile?.username,
+                        onSelect = { currentTab = it },
+                        onProfileClick = { showSettings = true; settingsTab = currentTab },
+                        collapsed = drawerCollapsed,
+                        onToggleCollapse = { drawerCollapsed = !drawerCollapsed }
+                    )
+                    Box(Modifier.weight(1f)) { centeredContent(false) }
                 }
-                Box(Modifier.weight(1f)) { centeredContent(true) }
             }
         } else {
             // >= 1200dp: EIGENE animierte Seitenleiste (M15c-Polish) —
@@ -602,7 +621,7 @@ fun TodoNotesApp(
                         avatarBytes = avatarBytes,
                         displayName = profile?.displayName ?: profile?.username,
                         onSelect = { currentTab = it },
-                        onProfileClick = { showSettings = true },
+                        onProfileClick = { showSettings = true; settingsTab = currentTab },
                         collapsed = drawerCollapsed,
                         onToggleCollapse = { drawerCollapsed = !drawerCollapsed }
                     )
@@ -617,7 +636,10 @@ fun TodoNotesApp(
 
     // System-Back: Overlays schließen statt App zu beenden (Android-Back-Taste).
     // Zuletzt registrierter Handler gewinnt — Overlays liegen über dem Scaffold.
-    BackHandler(enabled = editorState == null && trackerDetailId == null && showSettings) {
+    BackHandler(
+        enabled = editorState == null && trackerDetailId == null &&
+            showSettings && currentTab == settingsTab
+    ) {
         showSettings = false
     }
 
@@ -642,30 +664,6 @@ fun TodoNotesApp(
     // gewinnt, solange die Session läuft.
     BackHandler(enabled = shareActive) {
         finishShare()
-    }
-}
-
-/** M15a: NavigationRail für 600–1199dp (Tablets/Handy quer).
- *  Gleiche 4 Tabs wie die BottomBar, gleiche Icons — nur vertikal links. */
-@Composable
-private fun AppNavigationRail(
-    currentTab: Tab,
-    onSelect: (Tab) -> Unit
-) {
-    NavigationRail {
-        Tab.entries.forEach { tab ->
-            NavigationRailItem(
-                selected = currentTab == tab,
-                onClick = { onSelect(tab) },
-                icon = {
-                    Icon(
-                        if (currentTab == tab) tab.selected else tab.unselected,
-                        contentDescription = tab.label
-                    )
-                },
-                label = { Text(tab.label) }
-            )
-        }
     }
 }
 
