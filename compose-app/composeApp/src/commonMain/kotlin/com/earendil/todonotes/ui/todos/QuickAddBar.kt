@@ -28,6 +28,13 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -80,9 +87,23 @@ fun QuickAddBar(
     /** M15b: Breitbild (>= 1200dp) — QuickAdd sitzt oben im Content statt
      *  unten schwebend; Wiederholung öffnet ein DropdownMenu am Knopf statt
      *  ein Bottom-Sheet (Desktop-Konvention). */
-    wideLayout: Boolean = false
+    wideLayout: Boolean = false,
+    /** M15c: Tastaturkuerzel N — Zaehler > 0 = Titelfeld einmal
+     *  fokussieren (danach konsumiert, sonst faende bei jedem Re-Enter des
+     *  Tabs der Fokus statt). */
+    quickAddFocus: Int = 0,
+    onQuickAddFocusConsumed: () -> Unit = {}
 ) {
     val tz = TimeZone.currentSystemDefault()
+
+    // M15c: N-Kuerzel — Titelfeld fokussieren (einmalig pro Signal).
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(quickAddFocus) {
+        if (quickAddFocus > 0) {
+            runCatching { titleFocus.requestFocus() }
+            onQuickAddFocusConsumed()
+        }
+    }
 
     var title by remember { mutableStateOf("") }
 
@@ -185,7 +206,21 @@ fun QuickAddBar(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .focusRequester(titleFocus)
+                    // M15c: Enter speichert (Desktop — Nutzer-Wunsch).
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.Enter &&
+                            title.isNotBlank()
+                        ) {
+                            submit()
+                            true
+                        } else {
+                            false
+                        }
+                    }
             )
 
             if (notesOpen) {

@@ -85,7 +85,11 @@ fun TodosScreen(
      *  während der Prefill noch nicht konsumiert ist). */
     sendToNotesVisible: Boolean = false,
     /** F7: Link-Vorschauen in den Zeilen (null = Feature aus). */
-    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null
+    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null,
+    /** M15c: Tastaturkuerzel N — Zaehler > 0 = Schnellerfassung einmal
+     *  fokussieren (QuickAddBar konsumiert das Signal). */
+    quickAddFocus: Int = 0,
+    onQuickAddFocusConsumed: () -> Unit = {}
 ) {
     var editingTodo by remember { mutableStateOf<Todo?>(null) }
     val groups = remember(todos) { groupOpenTodos(todos) }
@@ -104,6 +108,8 @@ fun TodosScreen(
                     onPrefillConsumed = onSharedPrefillConsumed,
                     onSendToNotes = onSendToNotes,
                     showSendToNotes = sendToNotesVisible,
+                    quickAddFocus = quickAddFocus,
+                    onQuickAddFocusConsumed = onQuickAddFocusConsumed,
                     wideLayout = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -259,6 +265,8 @@ fun TodosScreen(
             onPrefillConsumed = onSharedPrefillConsumed,
             onSendToNotes = onSendToNotes,
             showSendToNotes = sendToNotesVisible,
+            quickAddFocus = quickAddFocus,
+            onQuickAddFocusConsumed = onQuickAddFocusConsumed,
             modifier = Modifier
                 .onSizeChanged { quickAddHeightPx = it.height }
                 .align(Alignment.BottomCenter)

@@ -47,6 +47,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -184,6 +192,9 @@ fun TodoNotesApp(
     // Beim Wechsel verschwinden sie, bei Rückkehr sind sie wieder da
     // (Nutzer-Wunsch).
     var settingsTab by remember { mutableStateOf<Tab?>(null) }
+    // M15c: Tastaturkuerzel N — Zaehler, der die Schnellerfassung des
+    // Aufgaben-Tabs fokussiert (QuickAddBar konsumiert und resettet).
+    var quickAddFocusSignal by remember { mutableStateOf(0) }
     // M15b: Drawer im Breitbild per Knopf auf Rail minimieren.
     var drawerCollapsed by remember { mutableStateOf(false) }
     // M15b: Breite der Notizliste im Seiten-Layout (per Maus ziehbar).
@@ -250,10 +261,65 @@ fun TodoNotesApp(
     // den Rail/Drawer-Layouts gibt es KEINEN Scaffold mehr, der Compose-
     // Canvas blieb TRANSPARENT und der weiße HTML-Body schien durch. Die
     // Wurzel füllt den Hintergrund jetzt selbst (alle Layouts).
+    // M15c: Desktop-Tastaturkuerzel (Nutzer-Wunsch):
+    //   N = neue Aufgabe (Fokus in die Schnellerfassung), Enter speichert
+    //   (im QuickAddBar selbst), 1-4 = Bereich wechseln, Esc = Overlay
+    //   schliessen. BUBBLE-Phase: fokussierte Textfelder konsumieren
+    //   Buchstabeneingaben, daher erreicht uns ein „n"/„1-4" nur, wenn
+    //   gerade NICHT getippt wird. Der Root ist focusable (bekommt den
+    //   anfaenglichen Fokus, sonst gaebe es auf Desktop/Web GAR KEINE
+    //   Tastaturereignisse, solange nichts angeklickt wurde).
+    val rootFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .focusRequester(rootFocus)
+            .focusable()
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                // Sichtbares Overlay auf DIESEM Tab (geparkte zaehlen nicht)
+                val overlayVisible =
+                    (showSettings && currentTab == settingsTab) ||
+                    (currentTab == Tab.Notes && editorState != null) ||
+                    (currentTab == Tab.Habits && trackerDetailId != null)
+                when (event.key) {
+                    Key.N -> {
+                        if (!shareActive && !overlayVisible) {
+                            currentTab = Tab.Todos
+                            quickAddFocusSignal++
+                        }
+                        true
+                    }
+                    // Tab-Reihenfolge = Enum-Reihenfolge = Sidebar/BottomBar
+                    Key.One, Key.NumPad1 -> {
+                        if (!shareActive) currentTab = Tab.Todos; true
+                    }
+                    Key.Two, Key.NumPad2 -> {
+                        if (!shareActive) currentTab = Tab.Habits; true
+                    }
+                    Key.Three, Key.NumPad3 -> {
+                        if (!shareActive) currentTab = Tab.Notes; true
+                    }
+                    Key.Four, Key.NumPad4 -> {
+                        if (!shareActive) currentTab = Tab.History; true
+                    }
+                    Key.Escape -> when {
+                        showSettings && currentTab == settingsTab -> {
+                            showSettings = false; true
+                        }
+                        currentTab == Tab.Notes && editorState != null -> {
+                            editorState = null; true
+                        }
+                        currentTab == Tab.Habits && trackerDetailId != null -> {
+                            trackerDetailId = null; true
+                        }
+                        else -> false
+                    }
+                    else -> false
+                }
+            }
     ) {
         val compact = maxWidth < 600.dp
         val medium = !compact && maxWidth < 1200.dp
@@ -305,7 +371,10 @@ fun TodoNotesApp(
                         currentTab = Tab.Notes
                     },
                     // F7: Link-Vorschauen in den Aufgaben-Zeilen.
-                    linkPreviews = container.linkPreviewRepository
+                    linkPreviews = container.linkPreviewRepository,
+                    // M15c: N-Kuerzel → Schnellerfassung fokussieren.
+                    quickAddFocus = quickAddFocusSignal,
+                    onQuickAddFocusConsumed = { quickAddFocusSignal = 0 }
                 )
                 Tab.Habits -> HabitsScreen(
                     habits = habitsWithProgress,
