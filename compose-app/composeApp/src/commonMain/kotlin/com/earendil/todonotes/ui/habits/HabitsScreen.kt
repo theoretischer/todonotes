@@ -6,6 +6,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -26,6 +29,7 @@ import com.earendil.todonotes.data.entity.Habit
 import com.earendil.todonotes.data.entity.HabitType
 import com.earendil.todonotes.ui.HabitWithProgress
 import com.earendil.todonotes.ui.components.SwipeOrReorderRow
+import com.earendil.todonotes.ui.components.SwipeToDeleteRow
 import com.earendil.todonotes.ui.components.Weekdays
 import com.earendil.todonotes.ui.notes.ReorderKind
 
@@ -65,8 +69,49 @@ fun HabitsScreen(
     val rowHeights = remember { mutableStateMapOf<String, Int>() }
 
     Box(modifier = modifier.fillMaxSize()) {
+        // ---- M15b: Breitbild (>= 1200dp) — Grid statt Spalte ----
+        BoxWithConstraints {
+        if (maxWidth >= 1200.dp && habits.isNotEmpty()) {
+            Column(Modifier.fillMaxSize()) {
+                com.earendil.todonotes.ui.components.ScreenTitle(
+                    "Gewohnheiten",
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(320.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(habits, key = { it.habit.id }) { hwp ->
+                        val habit = hwp.habit
+                        // Grid: Löschen per Swipe bleibt, Reorder-Drag nicht
+                        // (vertikale Reorder-Logik passt nicht ins Grid;
+                        // Bearbeiten/Anlegen geht über Menü/Knöpfe).
+                        SwipeToDeleteRow(onDelete = { onDeleteHabit(habit.id) }, onClick = { onOpenTracker(habit.id) }) {
+                            if (habit.type == HabitType.SATISFACTION) {
+                                SatisfactionCard(
+                                    hwp = hwp,
+                                    onRatingDown = { onRatingChange(habit.id, -1) },
+                                    onRatingUp = { onRatingChange(habit.id, +1) }
+                                )
+                            } else {
+                                HabitCard(
+                                    hwp = hwp,
+                                    onLog = { onLogHabit(habit.id) },
+                                    onEdit = { editingHabit = habit },
+                                    onFinishPeriod = { finishConfirmHabit = habit }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         // Bug 6: Titel scrollt MIT der Liste (erstes Listenelement statt
         // fixiert) — Avatar oben rechts bleibt fix (TodoNotesApp).
+        // (Kompakt/Leer-Zustand — der Wide-Grid-Zweig ist oben.)
         if (habits.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -137,6 +182,8 @@ fun HabitsScreen(
                 }
             }
         }
+        }  // Ende schmal (< 1200dp oder leer)
+        }  // Ende BoxWithConstraints — FAB gilt für beide Layouts
 
         // FAB unten rechts (kein Scaffold nötig, kein navigationBarsPadding
         // — das umgebende Box hebt bereits über die NavBar).

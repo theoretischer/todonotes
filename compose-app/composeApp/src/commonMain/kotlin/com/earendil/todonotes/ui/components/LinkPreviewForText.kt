@@ -36,7 +36,11 @@ fun LinkPreviewForText(
     modifier: Modifier = Modifier,
     onBubble: Boolean = false,
     compact: Boolean = false,
-    showPlaceholder: Boolean = false
+    showPlaceholder: Boolean = false,
+    /** M15b: Breitbild — Bild als 160×90dp-Thumbnail LINKS neben dem Titel
+     *  statt Full-Width-Banner oben (Claude-Vorschlag; YouTube-Thumbnails
+     *  sprengten sonst die breite Karte). */
+    wideLayout: Boolean = false
 ) {
     val url = remember(text) { firstUrlIn(text) }
     if (url == null || repository == null) return
@@ -61,7 +65,8 @@ fun LinkPreviewForText(
             url = url,
             modifier = modifier,
             onBubble = onBubble,
-            compact = compact
+            compact = compact,
+            wideLayout = wideLayout
         )
     } else if (loading && showPlaceholder) {
         LinkPreviewPlaceholder(modifier = modifier, onBubble = onBubble)

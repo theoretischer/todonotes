@@ -49,7 +49,10 @@ fun LinkPreviewCard(
      *  Hintergrund statt surfaceVariant, sonst wirkt die Karte wie ein Loch. */
     onBubble: Boolean = false,
     /** Todo-Zeilen sind schmal — Beschreibung weglassen, nur Titel. */
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** M15b: Breitbild — Bild als 160×90dp-Thumbnail LINKS neben dem
+     *  Titel statt Full-Width-Banner (Claude-Vorschlag). */
+    wideLayout: Boolean = false
 ) {
     if (preview.failed) return
     if (preview.title.isBlank() && preview.imageBytes == null && preview.siteName.isBlank()) return
@@ -74,7 +77,8 @@ fun LinkPreviewCard(
             .background(bg)
             .clickable { uriHandler.openUri(url) }
     ) {
-        if (bitmap != null) {
+        if (bitmap != null && !wideLayout) {
+            // Schmal: klassisches Full-Width-Banner (16:9) oben.
             Image(
                 bitmap = bitmap,
                 contentDescription = null,
@@ -88,6 +92,20 @@ fun LinkPreviewCard(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (bitmap != null && wideLayout) {
+                // M15b: Breitbild — Thumbnail LINKS neben dem Titel,
+                // begrenzt auf 160×90dp (Claude-Vorschlag: YouTube-Bilder
+                // sollen die Karte nicht dominieren).
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(width = 160.dp, height = 90.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             if (bitmap == null) {
                 Icon(
                     Icons.Filled.Link,

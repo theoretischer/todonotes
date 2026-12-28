@@ -76,7 +76,11 @@ fun QuickAddBar(
     onSendToNotes: () -> Unit = {},
     /** True, wenn grade ein Share-Text vorbelegt ist → Notebook-Knopf
      *  zeigen. */
-    showSendToNotes: Boolean = false
+    showSendToNotes: Boolean = false,
+    /** M15b: Breitbild (>= 1200dp) — QuickAdd sitzt oben im Content statt
+     *  unten schwebend; Wiederholung öffnet ein DropdownMenu am Knopf statt
+     *  ein Bottom-Sheet (Desktop-Konvention). */
+    wideLayout: Boolean = false
 ) {
     val tz = TimeZone.currentSystemDefault()
 
@@ -219,13 +223,36 @@ fun QuickAddBar(
                         }
                     }
                 )
-                QuickOptionButton(
-                    icon = if (recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE) Icons.Filled.Repeat else Icons.Outlined.Repeat,
-                    contentDescription = "Wiederholung",
-                    label = null,
-                    selected = recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE,
-                    onClick = { showRecurrenceSheet = true }
-                )
+                Box {
+                    QuickOptionButton(
+                        icon = if (recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE) Icons.Filled.Repeat else Icons.Outlined.Repeat,
+                        contentDescription = "Wiederholung",
+                        label = null,
+                        selected = recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE,
+                        onClick = { showRecurrenceSheet = true }
+                    )
+                    // M15b: Breitbild → Wiederholung als DropdownMenu am Knopf
+                    // (Mobile bleibt beim Bottom-Sheet, Samsung-Reminder-Stil).
+                    if (wideLayout) {
+                        DropdownMenu(
+                            expanded = showRecurrenceSheet,
+                            onDismissRequest = { showRecurrenceSheet = false }
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .width(300.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                RecurrenceEditor(
+                                    state = recurrenceState,
+                                    onStateChange = { recurrenceState = it },
+                                    showTitle = true
+                                )
+                            }
+                        }
+                    }
+                }
                 Box {
                     QuickOptionButton(
                         icon = if (notificationStyle != NotificationStyle.SILENT.value) Icons.Filled.Notifications else Icons.Outlined.Notifications,
@@ -329,8 +356,8 @@ fun QuickAddBar(
         )
     }
 
-    // ---- Wiederholungs-Bottom-Sheet ----
-    if (showRecurrenceSheet) {
+    // ---- Wiederholungs-Bottom-Sheet (Mobile; Breitbild: DropdownMenu oben) ----
+    if (showRecurrenceSheet && !wideLayout) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             containerColor = MaterialTheme.colorScheme.surface,

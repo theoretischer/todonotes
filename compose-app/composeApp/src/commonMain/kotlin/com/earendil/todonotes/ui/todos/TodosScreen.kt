@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
@@ -90,6 +91,91 @@ fun TodosScreen(
     val density = LocalDensity.current
 
     Box(modifier = modifier.fillMaxSize()) {
+        // ---- M15b: Breitbild (>= 1200dp) — zwei Bereiche, QuickAdd oben ----
+        BoxWithConstraints {
+        if (maxWidth >= 1200.dp) {
+            Column(Modifier.fillMaxSize()) {
+                // QuickAdd oben fest im Content (statt unten schwebend) —
+                // Desktop-Konvention (Claude-Vorschlag).
+                QuickAddBar(
+                    onCreateTodo = onCreateTodo,
+                    prefill = sharedPrefill,
+                    onPrefillConsumed = onSharedPrefillConsumed,
+                    onSendToNotes = onSendToNotes,
+                    showSendToNotes = sendToNotesVisible,
+                    wideLayout = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                )
+                if (groups.isEmpty()) {
+                    Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Keine Aufgaben", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Schreibe oben in die Box, um eine Aufgabe zu erstellen.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        // Linke Spalte: zeitgesteuerte Todos (Überfällig … Später)
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "title") { ScreenTitle("Aufgaben") }
+                            todoSection("Überfällig", groups.overdue, isError = true,
+                                onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = true)
+                            todoSection("Heute", groups.today, onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = true)
+                            todoSection("Morgen", groups.tomorrow, onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = true)
+                            todoSection("Diese Woche", groups.thisWeek, onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = true)
+                            todoSection("Später", groups.later, onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = true)
+                        }
+                        // Rechte Spalte: zeitlose Todos ("Kein Datum")
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "nodate-header") {
+                                ScreenTitle("Kein Datum")
+                            }
+                            if (groups.noDate.isEmpty()) {
+                                item(key = "nodate-empty") {
+                                    Text(
+                                        "Keine zeitlosen Aufgaben — alles hat ein Datum.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 16.dp)
+                                    )
+                                }
+                            } else {
+                                items(groups.noDate, key = { it.id }) { todo ->
+                                    SwipeToDeleteRow(
+                                        onDelete = { onDeleteTodo(todo.id) },
+                                        onClick = { editingTodo = todo }
+                                    ) {
+                                        TodoRow(
+                                            todo,
+                                            onComplete = onCompleteTodo,
+                                            onEdit = { editingTodo = todo },
+                                            linkPreviews = linkPreviews,
+                                            wideLayout = true
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+        // ---- Schmal (< 1200dp): unverändert — eine Spalte, QuickAdd unten ----
         // Bug 1 (Nutzer-Report): Das fixe bottom=220.dp des contentPadding
         // verdeckte die letzte Aufgabe — die Quick-Add-Bar ist mal 56dp+
         // (Notizen-Feld, Labels …), mal hoch, je nach Zustand. Wir messen
@@ -138,63 +224,18 @@ fun TodosScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "title") { ScreenTitle("Aufgaben") }
-                if (groups.overdue.isNotEmpty()) {
-                    item { SectionHeader("Überfällig", groups.overdue.size, color = MaterialTheme.colorScheme.error) }
-                    items(groups.overdue, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(
-                            onDelete = { onDeleteTodo(todo.id) },
-                            onClick = { editingTodo = todo }
-                        ) {
-                            TodoRow(
-                                todo = todo,
-                                overdue = true,
-                                onComplete = onCompleteTodo,
-                                onEdit = { editingTodo = todo },
-                                linkPreviews = linkPreviews
-                            )
-                        }
-                    }
-                }
-                if (groups.today.isNotEmpty()) {
-                    item { SectionHeader("Heute", groups.today.size) }
-                    items(groups.today, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(onDelete = { onDeleteTodo(todo.id) }, onClick = { editingTodo = todo }) {
-                            TodoRow(todo, onComplete = onCompleteTodo, onEdit = { editingTodo = todo }, linkPreviews = linkPreviews)
-                        }
-                    }
-                }
-                if (groups.tomorrow.isNotEmpty()) {
-                    item { SectionHeader("Morgen", groups.tomorrow.size) }
-                    items(groups.tomorrow, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(onDelete = { onDeleteTodo(todo.id) }, onClick = { editingTodo = todo }) {
-                            TodoRow(todo, onComplete = onCompleteTodo, onEdit = { editingTodo = todo }, linkPreviews = linkPreviews)
-                        }
-                    }
-                }
-                if (groups.thisWeek.isNotEmpty()) {
-                    item { SectionHeader("Diese Woche", groups.thisWeek.size) }
-                    items(groups.thisWeek, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(onDelete = { onDeleteTodo(todo.id) }, onClick = { editingTodo = todo }) {
-                            TodoRow(todo, onComplete = onCompleteTodo, onEdit = { editingTodo = todo }, linkPreviews = linkPreviews)
-                        }
-                    }
-                }
-                if (groups.later.isNotEmpty()) {
-                    item { SectionHeader("Später", groups.later.size) }
-                    items(groups.later, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(onDelete = { onDeleteTodo(todo.id) }, onClick = { editingTodo = todo }) {
-                            TodoRow(todo, onComplete = onCompleteTodo, onEdit = { editingTodo = todo }, linkPreviews = linkPreviews)
-                        }
-                    }
-                }
-                if (groups.noDate.isNotEmpty()) {
-                    item { SectionHeader("Kein Datum", groups.noDate.size) }
-                    items(groups.noDate, key = { it.id }) { todo ->
-                        SwipeToDeleteRow(onDelete = { onDeleteTodo(todo.id) }, onClick = { editingTodo = todo }) {
-                            TodoRow(todo, onComplete = onCompleteTodo, onEdit = { editingTodo = todo }, linkPreviews = linkPreviews)
-                        }
-                    }
-                }
+                todoSection("Überfällig", groups.overdue, isError = true,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
+                todoSection("Heute", groups.today,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
+                todoSection("Morgen", groups.tomorrow,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
+                todoSection("Diese Woche", groups.thisWeek,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
+                todoSection("Später", groups.later,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
+                todoSection("Kein Datum", groups.noDate,
+                    onDelete = onDeleteTodo, onComplete = onCompleteTodo, editing = { editingTodo = it }, linkPreviews = linkPreviews, wideLayout = false)
             }
         }
 
@@ -221,6 +262,8 @@ fun TodosScreen(
                 .padding(bottom = quickAddLiftDp)
                 .padding(horizontal = 12.dp)
         )
+        }  // Ende schmal (< 1200dp)
+        }  // Ende BoxWithConstraints
     }
 
     editingTodo?.let { todo ->
@@ -258,6 +301,45 @@ private fun SectionHeader(title: String, count: Int = 0, color: Color = Material
     }
 }
 
+/** M15b: Eine Sektion (Header + Zeilen) in einer LazyColumn — von der
+ *  Kompakt-Einspalten-Ansicht UND den beiden Breitbild-Spalten genutzt
+ *  (früher 6× dupliziertes Markup pro Sektion). */
+private fun LazyListScope.todoSection(
+    sectionTitle: String,
+    sectionTodos: List<Todo>,
+    isError: Boolean = false,
+    onDelete: (String) -> Unit,
+    onComplete: (String) -> Unit,
+    editing: (Todo) -> Unit,
+    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null,
+    wideLayout: Boolean = false
+) {
+    if (sectionTodos.isEmpty()) return
+    item(key = "header_$sectionTitle") {
+        SectionHeader(
+            sectionTitle,
+            sectionTodos.size,
+            color = if (isError) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.primary
+        )
+    }
+    items(sectionTodos, key = { it.id }) { todo ->
+        SwipeToDeleteRow(
+            onDelete = { onDelete(todo.id) },
+            onClick = { editing(todo) }
+        ) {
+            TodoRow(
+                todo = todo,
+                overdue = isError,
+                onComplete = onComplete,
+                onEdit = { editing(todo) },
+                linkPreviews = linkPreviews,
+                wideLayout = wideLayout
+            )
+        }
+    }
+}
+
 @Composable
 private fun TodoRow(
     todo: Todo,
@@ -265,7 +347,9 @@ private fun TodoRow(
     onComplete: (String) -> Unit,
     onEdit: () -> Unit,
     /** F7: Link-Vorschau unter dem Titel (falls Titel/Notiz eine URL hat). */
-    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null
+    linkPreviews: com.earendil.todonotes.data.repo.LinkPreviewRepository? = null,
+    /** M15b: Breitbild — Linkvorschau-Bild als Thumbnail neben dem Titel. */
+    wideLayout: Boolean = false
 ) {
     var completing by remember { mutableStateOf(false) }
     val strikeProgress by animateFloatAsState(
@@ -339,7 +423,8 @@ private fun TodoRow(
                         text = linkSource,
                         repository = linkPreviews,
                         modifier = Modifier.padding(top = 4.dp),
-                        compact = true
+                        compact = true,
+                        wideLayout = wideLayout
                     )
                 }
                 if (todo.dueAt != null) {
