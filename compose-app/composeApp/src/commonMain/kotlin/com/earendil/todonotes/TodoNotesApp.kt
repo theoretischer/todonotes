@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +61,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -179,6 +183,8 @@ fun TodoNotesApp(
     var showSettings by remember { mutableStateOf(false) }
     // M15b: Drawer im Breitbild per Knopf auf Rail minimieren.
     var drawerCollapsed by remember { mutableStateOf(false) }
+    // M15b: Breite der Notizliste im Seiten-Layout (per Maus ziehbar).
+    var notesPaneWidth by remember { mutableStateOf(300.dp) }
 
     // ---- „Teilen mit der App" (M16) ----
     // sharedText (Container, von Android-MainActivity gesetzt) → einmalig
@@ -480,8 +486,32 @@ fun TodoNotesApp(
                     // Zurück-Pfeil (Claude-Plan, Nutzer-Wunsch).
                     if (!medium && currentTab == Tab.Notes && editorState != null) {
                         Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.width(300.dp).fillMaxHeight()) {
+                            Box(Modifier.width(notesPaneWidth).fillMaxHeight()) {
                                 screens(0.dp, false)
+                            }
+                            // Ziehbarer Trenner Liste/Editor (Nutzer-Wunsch):
+                            // 16dp Grifffläche, 2dp Linie, Hand-Cursor,
+                            // Breite klemmt zwischen 240 und 560dp.
+                            Box(
+                                Modifier
+                                    .width(16.dp)
+                                    .fillMaxHeight()
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .pointerInput(Unit) {
+                                        detectDragGestures { change, dragAmount ->
+                                            change.consume()
+                                            notesPaneWidth = (notesPaneWidth + dragAmount.x.toDp())
+                                                .coerceIn(240.dp, 560.dp)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    Modifier
+                                        .width(2.dp)
+                                        .fillMaxHeight()
+                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                )
                             }
                             Box(Modifier.weight(1f).fillMaxHeight()) { overlays() }
                         }
@@ -637,37 +667,47 @@ private fun AppSidebar(
         animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
         label = "sidebar-width"
     )
-    Column(
-        Modifier
+    // Fix (Nutzer-Report „Titel/Icon schwarz“): background() setzt KEINE
+    // contentColor — Titel + Knöpfe erbten Schwarz (unsichtbar im Dark-
+    // Theme). Surface setzt LocalContentColor für alle Kinder.
+    Surface(
+        modifier = Modifier
             .fillMaxHeight()
-            .width(width)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .width(width),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        // Kopf: Titel + Minimieren (breit) / Aufklappen-Knopf (schmal).
-        Crossfade(targetState = collapsed, animationSpec = tween(200), label = "sidebar-head") { isCollapsed ->
-            if (isCollapsed) {
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    IconButton(onClick = onToggleCollapse) {
-                        Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator aufklappen")
+    Column(Modifier.fillMaxHeight().statusBarsPadding()) {
+        // Kopf: FESTE 64dp-Slot-Höhe — der Crossfade wechselt nur den
+        // Inhalt, nichts ruckt vertikal (Nutzer-Report: Reiter + Nutzer
+        // sprangen beim Zusammenklappen hoch/runter).
+        Box(Modifier.fillMaxWidth().height(64.dp)) {
+            Crossfade(targetState = collapsed, animationSpec = tween(200), label = "sidebar-head") { isCollapsed ->
+                if (isCollapsed) {
+                    Box(
+                        Modifier.fillMaxWidth().height(64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IconButton(onClick = onToggleCollapse) {
+                            Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator aufklappen")
+                        }
                     }
-                }
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 28.dp, end = 12.dp, top = 20.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "TodoNotes",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = onToggleCollapse) {
-                        Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator minimieren")
+                } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(start = 28.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "TodoNotes",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onToggleCollapse) {
+                            Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator minimieren")
+                        }
                     }
                 }
             }
@@ -682,57 +722,63 @@ private fun AppSidebar(
             )
         }
         Spacer(Modifier.weight(1f))
-        // Profil unten: breit = Zeile (Avatar + Name), schmal = Avatar allein.
-        if (collapsed) {
-            Box(
-                Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+        // Profil unten: FESTE 72dp-Slot-Höhe (kein vertikales Springen beim
+        // Umschalten breit/schmal). Breit = Pille-Zeile, schmal = Avatar.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .padding(bottom = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (collapsed) {
                 Surface(
                     onClick = onProfileClick,
                     shape = CircleShape,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     AvatarImage(
                         bitmap = rememberImageBitmap(avatarBytes),
                         displayName = displayName,
-                        sizeDp = 40
+                        sizeDp = 48
                     )
                 }
-            }
-        } else {
-            Surface(
-                onClick = onProfileClick,
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .fillMaxWidth()
-            ) {
-                Row(
-                    Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            } else {
+                Surface(
+                    onClick = onProfileClick,
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .fillMaxWidth()
+                        .height(56.dp)
                 ) {
-                    AvatarImage(
-                        bitmap = rememberImageBitmap(avatarBytes),
-                        displayName = displayName,
-                        sizeDp = 36
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            displayName ?: "Einstellungen",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                    Row(
+                        Modifier.padding(start = 16.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AvatarImage(
+                            bitmap = rememberImageBitmap(avatarBytes),
+                            displayName = displayName,
+                            sizeDp = 36
                         )
-                        Text(
-                            "Einstellungen",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                displayName ?: "Einstellungen",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Einstellungen",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -760,8 +806,10 @@ private fun SidebarItem(
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start
+            verticalAlignment = Alignment.CenterVertically
+            // IMMER Start: Beim 56dp-Pill (16dp-Padding, 24dp-Icon) liegt das
+            // Icon bei Start-Padding exakt optisch ZENTRIERT — kein Absprung
+            // von Start zu Center beim Zusammenklappen (Nutzer-Report).
         ) {
             Icon(icon, contentDescription = label)
             AnimatedVisibility(
