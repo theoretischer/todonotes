@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.ui.AuthViewModel
@@ -219,7 +222,10 @@ fun TodoNotesApp(
         // Screen-Inhalt + Avatar — von allen drei Layouts genutzt (captured
         // VMs/States). [bottomPadding] = Platz unten: compact = BottomBar-Höhe
         // aus dem Scaffold, breit = 0 (Nav ist SEITLICH, kein Content drunter).
-        val screens: @Composable (Dp) -> Unit = { bottomPadding ->
+        // [showAvatar]: schwebender Einstellungs-Avatar oben rechts — im
+        // Breitbild AUS (er überlappte dort die Quick-Add-Bar oben; das
+        // Profil sitzt stattdessen unten im Drawer).
+        val screens: @Composable (Dp, Boolean) -> Unit = { bottomPadding, showAvatar ->
             // Todos-Tab: KEIN bottom-Padding — die Quick-Add-Box positioniert
             // sich selbst mit max(ime, BottomBar-Höhe) (s. TodosScreen): so
             // fährt sie beim Tastatur-Öffnen/-Schließen WEICH mit, ohne
@@ -329,15 +335,19 @@ fun TodoNotesApp(
             }
 
             // Avatar oben rechts → öffnet Settings
-            AvatarTopRight(
-                avatarBytes = avatarBytes,
-                displayName = profile?.displayName ?: profile?.username,
-                onClick = { showSettings = true },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(end = 16.dp, top = 12.dp)  // M14: mehr Luft zur Statusleiste
-            )
+            // (Breitbild: Profil im Drawer statt schwebend — überlappte dort
+            // die oben liegende Quick-Add-Bar, Nutzer-Report)
+            if (showAvatar) {
+                AvatarTopRight(
+                    avatarBytes = avatarBytes,
+                    displayName = profile?.displayName ?: profile?.username,
+                    onClick = { showSettings = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(end = 16.dp, top = 12.dp)  // M14: mehr Luft zur Statusleiste
+                )
+            }
             }
         }
 
@@ -352,7 +362,7 @@ fun TodoNotesApp(
                         .widthIn(max = if (medium) 720.dp else 1200.dp)
                         .fillMaxHeight()
                 ) {
-                    screens(0.dp)
+                    screens(0.dp, true)
                 }
             }
         }
@@ -387,7 +397,7 @@ fun TodoNotesApp(
                     }
                 }
             ) { padding ->
-                screens(padding.calculateBottomPadding())
+                screens(padding.calculateBottomPadding(), true)
             }
         } else if (medium) {
             // 600–1199dp: Rail links. Share-Session → Rail weg wie die BottomBar.
@@ -410,11 +420,17 @@ fun TodoNotesApp(
                         // dann die GESAMTE Fensterbreite und dem Content bleibt
                         // nichts (Nutzer-Report: nur weißer Screen + Reiter).
                         PermanentDrawerSheet(modifier = Modifier.width(240.dp)) {
-                            AppDrawerContent(currentTab) { currentTab = it }
+                            AppDrawerContent(
+                                currentTab = currentTab,
+                                avatarBytes = avatarBytes,
+                                displayName = profile?.displayName ?: profile?.username,
+                                onSelect = { currentTab = it },
+                                onProfileClick = { showSettings = true }
+                            )
                         }
                     }
                 ) {
-                    centeredContent()
+                    screens(0.dp, false)
                 }
             }
         }
@@ -539,13 +555,18 @@ private fun AppNavigationRail(
 }
 
 /** M15a: PermanentDrawer-Inhalt für >= 1200dp (Desktop/große Tablets).
- *  Desktop-üblich: App-Titel über den Einträgen, alles klickbar mit Label. */
+ *  Desktop-üblich: App-Titel über den Einträgen, unten das Profil
+ *  (Avatar + Name → Einstellungen) — ersetzt den schwebenden Avatar oben
+ *  rechts, der im Breitbild die Quick-Add-Bar überlappte. */
 @Composable
 private fun AppDrawerContent(
     currentTab: Tab,
-    onSelect: (Tab) -> Unit
+    avatarBytes: ByteArray?,
+    displayName: String?,
+    onSelect: (Tab) -> Unit,
+    onProfileClick: () -> Unit
 ) {
-    Column(Modifier.padding(vertical = 16.dp)) {
+    Column(Modifier.fillMaxHeight().padding(vertical = 16.dp)) {
         Text(
             "TodoNotes",
             style = MaterialTheme.typography.titleLarge,
@@ -563,6 +584,37 @@ private fun AppDrawerContent(
                     )
                 }
             )
+        }
+        Spacer(Modifier.weight(1f))
+        // Profil unten im Drawer: Avatar + Name, Tap öffnet Einstellungen.
+        Surface(
+            onClick = onProfileClick,
+            shape = CircleShape,
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AvatarImage(
+                    bitmap = rememberImageBitmap(avatarBytes),
+                    displayName = displayName,
+                    sizeDp = 36
+                )
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        displayName ?: "Einstellungen",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Einstellungen",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

@@ -88,9 +88,15 @@ private val DarkColors = darkColorScheme(
  * Liefert das ColorScheme — IMMER statisch (unser eigenes Farbsystem,
  * kein Dynamic Color; s. Dateikopf).
  */
+/** M15: System-Dark-Theme erkennen — expect/actual, weil
+ *  [isSystemInDarkTheme] auf Wasm nicht zuverlässig den Browser-Modus
+ *  wiedergibt (dort: prefers-color-scheme-Media-Query direkt fragen). */
+@Composable
+internal expect fun systemDarkTheme(): Boolean
+
 @Composable
 fun TodoNotesTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = systemDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = resolveColorScheme(darkTheme)
@@ -105,7 +111,7 @@ fun TodoNotesTheme(
  */
 @Composable
 internal fun inputFillColor(): Color =
-    if (isSystemInDarkTheme()) Color(0xFF3E4048) else Color(0xFFE0E2E8)
+    if (systemDarkTheme()) Color(0xFF3E4048) else Color(0xFFE0E2E8)
 
 /**
  * Gefüllte TextField-Farben (M14g/M14m-Kanon, wie die Aufgaben-Eingabe):
