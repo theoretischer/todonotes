@@ -472,6 +472,11 @@ fun NoteEditorScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            // Satzanfang groß (Nutzer-Report: Notiz-Titel am
+                            // Handy klein angeschlagen)
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences
+                            ),
                             singleLine = true
                         )
                     } else {

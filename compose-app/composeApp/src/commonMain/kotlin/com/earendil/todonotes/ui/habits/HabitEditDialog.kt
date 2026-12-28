@@ -1,6 +1,7 @@
 package com.earendil.todonotes.ui.habits
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.entity.CadenceType
 import com.earendil.todonotes.data.entity.Habit
@@ -150,6 +152,10 @@ fun HabitEditDialog(
                     shape = RoundedCornerShape(16.dp),
                     label = { Text("Gewohnheit") },
                     singleLine = true,
+                    // Satzanfang groß (Nutzer-Report)
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -159,6 +165,9 @@ fun HabitEditDialog(
                     colors = filledTextFieldColors(),
                     shape = RoundedCornerShape(16.dp),
                     label = { Text("Notizen (optional)") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )

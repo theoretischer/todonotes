@@ -3,6 +3,7 @@
 package com.earendil.todonotes.ui.todos
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.entity.NotificationStyle
@@ -156,6 +158,11 @@ fun QuickAddBar(
                 onValueChange = { title = it },
                 placeholder = { Text("Neue Aufgabe…") },
                 singleLine = true,
+                // Satzanfang groß — Android defaultet ohne KeyboardOptions
+                // auf Kleinbuchstaben (Nutzer-Report)
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences
+                ),
                 shape = RoundedCornerShape(16.dp),
                 colors = filledTextFieldColors(),
                 trailingIcon = {
@@ -182,6 +189,9 @@ fun QuickAddBar(
                     value = notes,
                     onValueChange = { notes = it },
                     placeholder = { Text("Notizen…") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     shape = RoundedCornerShape(16.dp),
                     colors = filledTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()

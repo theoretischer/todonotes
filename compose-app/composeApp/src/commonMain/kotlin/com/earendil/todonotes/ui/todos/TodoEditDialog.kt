@@ -1,6 +1,7 @@
 package com.earendil.todonotes.ui.todos
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.data.entity.NotificationStyle
 import com.earendil.todonotes.data.entity.Todo
@@ -178,6 +180,11 @@ fun TodoEditDialog(
                     shape = RoundedCornerShape(16.dp),
                     label = { Text("Aufgabe") },
                     singleLine = true,
+                    // Satzanfang groß (Nutzer-Report: Android schreibt klein
+                    // ohne explizite KeyboardOptions)
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -187,6 +194,9 @@ fun TodoEditDialog(
                     colors = filledTextFieldColors(),
                     shape = RoundedCornerShape(16.dp),
                     label = { Text("Notizen (optional)") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )

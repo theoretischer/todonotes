@@ -3,6 +3,7 @@
 package com.earendil.todonotes.ui.notes
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -555,6 +557,11 @@ private fun CreateFolderDialog(
                 onValueChange = { name = it },
                 label = { Text("Name") },
                 singleLine = true,
+                // Satzanfang groß (Nutzer-Report: Notiz-/Ordner-Namen
+                // wurden am Handy klein angeschlagen)
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences
+                ),
                 colors = filledTextFieldColors(),
                 shape = RoundedCornerShape(16.dp)
             )
