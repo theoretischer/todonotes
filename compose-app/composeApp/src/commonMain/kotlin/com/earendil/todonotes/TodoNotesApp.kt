@@ -764,6 +764,14 @@ private fun SidebarHead(
             animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
             label = "sidebar-head-button"
         )
+        // Nutzer-Wunsch: Icon GROSS in der minimierten Leiste, KLEIN
+        // ausgefahren — mit derselben sauberen Tween-Animation wie die
+        // Breite (48dp-Touchziel des IconButton bleibt).
+        val headIconSize by animateDpAsState(
+            targetValue = if (collapsed) 32.dp else 20.dp,
+            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+            label = "sidebar-head-icon"
+        )
         IconButton(
             onClick = onToggleCollapse,
             modifier = Modifier
@@ -772,7 +780,8 @@ private fun SidebarHead(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.MenuOpen,
-                contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren"
+                contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren",
+                modifier = Modifier.size(headIconSize)
             )
         }
     }
@@ -808,7 +817,12 @@ private fun SidebarProfile(
                 .clipToBounds()
         ) {
             Row(
-                Modifier.padding(start = 16.dp, end = 16.dp),
+                // End-Padding nur 4dp (statt 16): Zusammengeklappt bleiben
+                // der Pille exakt 56-16-4 = 36dp fuer den Avatar — mit 16
+                // waere der 36er-Avatar auf 24dp Breite GEQUETSCHT worden
+                // (Ellipse + sichtbarer Rest des ausblendenden Namens,
+                // Nutzer-Report).
+                Modifier.padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AvatarImage(
