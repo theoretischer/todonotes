@@ -1,7 +1,6 @@
 package com.earendil.todonotes
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
@@ -701,46 +701,10 @@ private fun AppSidebar(
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
     Column(Modifier.fillMaxHeight().statusBarsPadding()) {
-        // Kopf: FESTE 64dp-Slot-Höhe — der Crossfade wechselt nur den
-        // Inhalt, nichts ruckt vertikal (Nutzer-Report: Reiter + Nutzer
-        // sprangen beim Zusammenklappen hoch/runter).
-        Box(Modifier.fillMaxWidth().height(64.dp)) {
-            Crossfade(targetState = collapsed, animationSpec = tween(200), label = "sidebar-head") { isCollapsed ->
-                if (isCollapsed) {
-                    Box(
-                        Modifier.fillMaxWidth().height(64.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        IconButton(onClick = onToggleCollapse) {
-                            Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator aufklappen")
-                        }
-                    }
-                } else {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .padding(start = 28.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "TodoNotes",
-                            style = MaterialTheme.typography.titleLarge,
-                            // Fix (Nutzer-Report): während der Breiten-Animation
-                            // brach der Titel mehrzeilig um — maxLines=1 +
-                            // softWrap=false + Clip = einzeilig bleibt.
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = onToggleCollapse) {
-                            Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Navigator minimieren")
-                        }
-                    }
-                }
-            }
-        }
+        // Kopf: FESTE 64dp-Slot-Höhe, EIN durchgängiger Aufbau (Details s.
+        // SidebarHead) — eigener Scope, damit das Titel-AnimatedVisibility
+        // nicht an die ColumnScope-Erweiterung kollidiert.
+        SidebarHead(collapsed = collapsed, onToggleCollapse = onToggleCollapse)
         Tab.entries.forEach { tab ->
             SidebarItem(
                 label = tab.label,
@@ -751,48 +715,113 @@ private fun AppSidebar(
             )
         }
         Spacer(Modifier.weight(1f))
-        // Profil unten: FESTE 72dp-Slot-Höhe (kein vertikales Springen beim
-        // Umschalten breit/schmal). Breit = Pille-Zeile, schmal = Avatar.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .padding(bottom = 8.dp),
-            contentAlignment = Alignment.Center
+        // Profil unten: FESTE 72dp-Slot-Höhe, Pille IMMER gerendert (Details
+        // s. SidebarProfile) — eigener Scope wie beim Kopf.
+        SidebarProfile(
+            collapsed = collapsed,
+            avatarBytes = avatarBytes,
+            displayName = displayName,
+            onProfileClick = onProfileClick
+        )
+    }
+    }
+}
+
+/** M15c: Kopf der Seitenleiste — FESTE 64dp-Slot-Höhe, EIN durchgängiger
+ *  Aufbau statt Crossfade-Wechsel (Nutzer-Report: beim Zusammenklappen
+ *  ploppte der Titel weg und das Icon hüpfte von rechts in die Mitte, während
+ *  das alte am rechten Rand mitwanderte). Der Knopf wandert mit der SELBEN
+ *  Breiten-Animation kontinuierlich zwischen rechtem Rand (240dp-Leiste)
+ *  und Mitte (80dp-Leiste); der Titel blendet symmetrisch zu den Reiter-
+ *  Labels aus/ein. Eigene Funktion = eigener Scope (das Titel-Animated-
+ *  Visibility kollidiert sonst mit der ColumnScope-Erweiterung). */
+@Composable
+private fun SidebarHead(
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit
+) {
+    Box(Modifier.fillMaxWidth().height(64.dp)) {
+        AnimatedVisibility(
+            visible = !collapsed,
+            enter = fadeIn() + expandHorizontally(),
+            exit = fadeOut() + shrinkHorizontally(),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 28.dp)
         ) {
-            if (collapsed) {
-                Surface(
-                    onClick = onProfileClick,
-                    shape = CircleShape,
-                    modifier = Modifier.size(48.dp)
+            Text(
+                "TodoNotes",
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip
+            )
+        }
+        val headButtonX by animateDpAsState(
+            // Aufgeklappt: 8dp vom rechten Rand (240-48-8); zusammenge-
+            // klappt: Mitte der 80dp-Leiste ((80-48)/2).
+            targetValue = if (collapsed) 16.dp else 184.dp,
+            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+            label = "sidebar-head-button"
+        )
+        IconButton(
+            onClick = onToggleCollapse,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = headButtonX)
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.MenuOpen,
+                contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren"
+            )
+        }
+    }
+}
+
+/** M15c: Profil unten — FESTE 72dp-Slot-Höhe, KEIN hartes Umschalten
+ *  breit/schmal (Nutzer-Report: Avatar ploppte in die Mitte, Pille
+ *  verschwand sofort). Die Pille wird IMMER gerendert und schrumpft
+ *  einfach mit der Breite mit; der Name blendet symmetrisch zu den
+ *  Reitern aus — der Avatar bleibt sitzen (56er-Pill, gleiche x=28-
+ *  Linie wie die Tab-Icons). Eigene Funktion = eigener Scope (s. Kopf). */
+@Composable
+private fun SidebarProfile(
+    collapsed: Boolean,
+    avatarBytes: ByteArray?,
+    displayName: String?,
+    onProfileClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .padding(bottom = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            onClick = onProfileClick,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .fillMaxWidth()
+                .height(56.dp)
+                .clipToBounds()
+        ) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AvatarImage(
+                    bitmap = rememberImageBitmap(avatarBytes),
+                    displayName = displayName,
+                    sizeDp = 36
+                )
+                AnimatedVisibility(
+                    visible = !collapsed,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally()
                 ) {
-                    AvatarImage(
-                        bitmap = rememberImageBitmap(avatarBytes),
-                        displayName = displayName,
-                        sizeDp = 48
-                    )
-                }
-            } else {
-                Surface(
-                    onClick = onProfileClick,
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        // Fix (Nutzer-Report): Name zeiligte beim Zusammen-
-                        // klappen um — einzeilig + Clip wie Titel/Reiter.
-                        .clipToBounds()
-                ) {
-                    Row(
-                        Modifier.padding(start = 16.dp, end = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AvatarImage(
-                            bitmap = rememberImageBitmap(avatarBytes),
-                            displayName = displayName,
-                            sizeDp = 36
-                        )
+                    Row {
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
@@ -816,7 +845,6 @@ private fun AppSidebar(
                 }
             }
         }
-    }
     }
 }
 
