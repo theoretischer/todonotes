@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -25,10 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -401,7 +403,16 @@ fun TodoNotesApp(
                 centeredContent()
             } else {
                 PermanentNavigationDrawer(
-                    drawerContent = { AppDrawerContent(currentTab) { currentTab = it } }
+                    drawerContent = {
+                        // M3-Konvention: Drawer-Inhalt MUSS eine feste Breite
+                        // haben (PermanentDrawerSheet + width). Ohne sie misst
+                        // der Drawer seine Breite am Inhalt — die Items füllen
+                        // dann die GESAMTE Fensterbreite und dem Content bleibt
+                        // nichts (Nutzer-Report: nur weißer Screen + Reiter).
+                        PermanentDrawerSheet(modifier = Modifier.width(240.dp)) {
+                            AppDrawerContent(currentTab) { currentTab = it }
+                        }
+                    }
                 ) {
                     centeredContent()
                 }
