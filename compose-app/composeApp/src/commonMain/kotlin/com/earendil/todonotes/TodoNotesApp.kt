@@ -780,6 +780,9 @@ private fun AppSidebar(
                         .padding(horizontal = 12.dp)
                         .fillMaxWidth()
                         .height(56.dp)
+                        // Fix (Nutzer-Report): Name zeiligte beim Zusammen-
+                        // klappen um — einzeilig + Clip wie Titel/Reiter.
+                        .clipToBounds()
                 ) {
                     Row(
                         Modifier.padding(start = 16.dp, end = 16.dp),
@@ -795,12 +798,18 @@ private fun AppSidebar(
                             Text(
                                 displayName ?: "Einstellungen",
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
                             )
                             Text(
                                 "Einstellungen",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
                             )
                         }
                     }
