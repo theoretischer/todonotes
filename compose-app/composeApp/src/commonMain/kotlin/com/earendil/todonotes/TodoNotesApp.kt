@@ -64,7 +64,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -498,11 +500,32 @@ fun TodoNotesApp(
                                     .fillMaxHeight()
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .pointerInput(Unit) {
-                                        detectDragGestures { change, dragAmount ->
-                                            change.consume()
-                                            notesPaneWidth = (notesPaneWidth + dragAmount.x.toDp())
-                                                .coerceIn(240.dp, 560.dp)
-                                        }
+                                        var grabOffset = 8.dp
+                                        detectDragGestures(
+                                            onDragStart = { offset ->
+                                                grabOffset = offset.x.toDp()
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                // Fix (Nutzer-Report „Balken rennt
+                                                // schneller als die Maus“): Drag-
+                                                // Deltas NICHT akkumulieren (sie
+                                                // kommen überhöht an). Stattdessen
+                                                // wird der Zeiger STABIL im Koordinaten-
+                                                // raum der umgebenden Row gemessen:
+                                                // Trenner-Linkskante (= notesPaneWidth)
+                                                // + lokale Pointer-x = Maus-x in Row-
+                                                // Koordinaten → der Trenner klebt exakt
+                                                // an der Maus; doppelte Events sind
+                                                // idempotent. [grabOffset] = wo inner-
+                                                // halb des Griffs der Zeiger landete
+                                                // (kein Snap auf Mitte).
+                                                notesPaneWidth = (notesPaneWidth
+                                                    + change.position.x.toDp()
+                                                    - grabOffset)
+                                                    .coerceIn(240.dp, 560.dp)
+                                            }
+                                        )
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -703,6 +726,12 @@ private fun AppSidebar(
                         Text(
                             "TodoNotes",
                             style = MaterialTheme.typography.titleLarge,
+                            // Fix (Nutzer-Report): während der Breiten-Animation
+                            // brach der Titel mehrzeilig um — maxLines=1 +
+                            // softWrap=false + Clip = einzeilig bleibt.
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onToggleCollapse) {
@@ -803,6 +832,8 @@ private fun SidebarItem(
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .fillMaxWidth()
             .height(56.dp)
+            // Über die Pill-Kante laufender Rest-Text wird abgeschnitten.
+            .clipToBounds()
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp),
@@ -819,7 +850,15 @@ private fun SidebarItem(
             ) {
                 Row {
                     Spacer(Modifier.width(12.dp))
-                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    // Fix (Nutzer-Report): Labels brachen während der
+                    // Breiten-Animation mehrzeilig um — einzeilig + Clip.
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
                 }
             }
         }
