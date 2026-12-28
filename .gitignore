@@ -50,3 +50,10 @@ Thumbs.db
 .pi/
 
 # Room-Schema-JSON (compose-app) wird committet — wie android/app/schemas/
+
+# --- Interne Projekt-Dokus (nicht für GitHub — lokale Arbeitsnotizen) ---
+PROGRESS.md
+WORKFLOW.md
+MIGRATION-CMP.md
+todonotes-app-plan.md
+docs/PROGRESS-archiv-vor-cmp-abschluss.md
