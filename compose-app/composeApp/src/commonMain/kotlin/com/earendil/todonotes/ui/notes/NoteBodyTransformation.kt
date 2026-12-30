@@ -2,6 +2,7 @@ package com.earendil.todonotes.ui.notes
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -10,6 +11,8 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.sp
 import com.earendil.todonotes.data.richtext.ListType
 import com.earendil.todonotes.data.richtext.NoteTextBody
 
@@ -82,6 +85,9 @@ internal data class PrefixLineInfo(
  */
 internal object ListPrefixRenderer {
 
+    /** Platzhalter, über dem die echte Checkbox liegt (geschütztes Leerzeichen). */
+    const val CHECKBOX_GAP = "\u00A0"
+
     /** Zeilen-Zerlegung + transformierte Präfixe. Leerer Text → leere Liste. */
     fun analyze(raw: String): List<PrefixLineInfo> {
         if (raw.isEmpty()) return emptyList()
@@ -101,7 +107,7 @@ internal object ListPrefixRenderer {
             val transfPrefix = when (type) {
                 null -> ""
                 ListType.BULLET -> "• "
-                ListType.CHECKBOX -> if (checked) "☑ " else "☐ "
+                ListType.CHECKBOX -> CHECKBOX_GAP
                 ListType.ARROW -> line.substring(0, rawPrefixLen) // "→ " bleibt
                 ListType.ORDERED -> {
                     seq += 1
@@ -187,14 +193,31 @@ internal class NoteBodyVisualTransformation(
         val prefixAnnotated = AnnotatedString(ListPrefixRenderer.prefixText(raw, lines))
         val md = markdown.filter(prefixAnnotated)
 
-        // Gedimmte Checkbox-Zeilen (☑ …): Farbe über die ganze Zeile.
-        val builder2 = androidx.compose.ui.text.AnnotatedString.Builder()
-        builder2.append(md.text)
-        for (l in lines) {
-            if (l.type == ListType.CHECKBOX && l.checked) {
-                val s = md.offsetMapping.originalToTransformed(l.transfStart)
-                val e = md.offsetMapping.originalToTransformed(l.transfStart + l.transfLen)
-                if (e > s) builder2.addStyle(SpanStyle(color = dimColor), s, e)
+        // Checkbox-Zeilen: Lücke verbreitern, Folgezeilen einrücken,
+        // erledigte Zeilen dimmen. Jede Zeile wird ein eigener Absatz; dafür
+        // wird "\n" nur in der ANZEIGE zu einem unsichtbaren Zeichen gleicher
+        // Länge (sonst entstünde pro Zeile eine Leerzeile).
+        val hasCheckbox = lines.any { it.type == ListType.CHECKBOX }
+        val shown = if (!hasCheckbox) md.text.text else
+            md.text.text.mapIndexed { i, c -> if (c == '\n' && i < md.text.length - 1) '\u200B' else c }
+                .joinToString("")
+        val builder2 = AnnotatedString.Builder(shown)
+        md.text.spanStyles.forEach { builder2.addStyle(it.item, it.start, it.end) }
+        var paragraphStart = 0
+        for ((index, l) in lines.withIndex()) {
+            val s = md.offsetMapping.originalToTransformed(l.transfStart)
+            val e = md.offsetMapping.originalToTransformed(l.transfStart + l.transfLen)
+            if (l.type == ListType.CHECKBOX) {
+                builder2.addStyle(SpanStyle(letterSpacing = 26.sp), s, s + 1)
+                if (l.checked) builder2.addStyle(SpanStyle(color = dimColor), s, e)
+            }
+            if (hasCheckbox) {
+                val end = if (index == lines.lastIndex) shown.length else e
+                if (end > paragraphStart) {
+                    val indent = if (l.type == ListType.CHECKBOX) TextIndent(restLine = 30.sp) else TextIndent.None
+                    builder2.addStyle(ParagraphStyle(textIndent = indent), paragraphStart, end)
+                }
+                paragraphStart = end
             }
         }
 
@@ -211,23 +234,12 @@ internal class NoteBodyVisualTransformation(
         return TransformedText(builder2.toAnnotatedString(), offsetMapping)
     }
 
-    /**
-     * Für Tap-auf-Checkbox-Symbol: transformierter Offset (aus dem
-     * Text-Layout) → Zeile, wenn der Tap auf ein ☐/☑-Symbol fällt
-     * (sonst null). [raw] = aktueller Roh-Text.
-     */
-    fun checkboxLineForTransf(raw: String, transfOffset: Int): PrefixLineInfo? {
+    /** Checkbox-Zeilen mit der Position ihrer Lücke im ANGEZEIGTEN Text. */
+    fun checkboxes(raw: String): List<Pair<Int, PrefixLineInfo>> {
         val lines = ListPrefixRenderer.analyze(raw)
-        if (lines.isEmpty()) return null
-        val p = NoteTextBody.visualToRawOffset(
-            ListPrefixRenderer.prefixText(raw, lines), transfOffset
-        )
-        val line = lines.lastOrNull {
-            p >= it.transfStart && p < it.transfStart + it.transfLen
-        } ?: lines.last()
-        if (line.type != ListType.CHECKBOX) return null
-        val rel = p - line.transfStart
-        if (rel < 0 || rel >= line.transfPrefixLen) return null
-        return line
+        if (lines.isEmpty()) return emptyList()
+        val mapping = markdown.filter(AnnotatedString(ListPrefixRenderer.prefixText(raw, lines))).offsetMapping
+        return lines.filter { it.type == ListType.CHECKBOX }
+            .map { mapping.originalToTransformed(it.transfStart) to it }
     }
 }

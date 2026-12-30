@@ -283,10 +283,10 @@ object NoteTextBody {
         matches.sortBy { it.range.first }
 
         var pos = 0
-        val used = mutableListOf<IntRange>()
         for (m in matches) {
             // Überlappende Matches (z.B. __a**b**a__) überspringen.
-            if (used.any { it.first < m.range.last && m.range.first < it.last }) continue
+            // Auch bei nur EINEM gemeinsamen Zeichen (sonst Absturz beim Zusammenbauen).
+            if (m.range.first < pos) continue
             val openLen = marker(m.style).length
             sb.append(text, pos, m.range.first)
             removedRaw.addAll(m.range.first until m.range.first + openLen)
@@ -296,7 +296,6 @@ object NoteTextBody {
             removedRaw.addAll(m.range.last + 1 - openLen..m.range.last)
             styles.add(vStart..vEnd to m.style)
             pos = m.range.last + 1
-            used.add(m.range)
         }
         sb.append(text, pos, text.length)
         return VisibleText(sb.toString(), removedRaw, styles)

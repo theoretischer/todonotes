@@ -62,6 +62,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -170,12 +171,6 @@ fun NoteEditorScreen(
     // Modus (EIN mehrzeiliges Feld: Pfeiltasten + Mehrzeilen-Markierung,
     // Bug 3). „Fertig“-Button (Häkchen) → zurück in den Lesemodus.
     var editing by remember { mutableStateOf(false) }
-    // Beim Wechsel in den Edit-Modus: Cursor ans Textende + Fokus anfordern.
-    var focusEditOnSwitch by remember { mutableStateOf(false) }
-    // Bug 1: Cursor-Position beim Verlassen des Edit-Modus („Fertig“-Check)
-    // MERKEN und beim nächsten Edit-Wechsel wiederherstellen — sonst springt
-    // der Cursor an den Zeilenanfang, obwohl man mitten in einer Zeile war.
-    var savedCursor by remember { mutableStateOf(-1) }
     val bodyFocusRequester = remember { FocusRequester() }
 
     // --- Bug 5: Cursor-Sichtbarkeit beim Tippen (Nutzer-Report: „springt
@@ -199,6 +194,7 @@ fun NoteEditorScreen(
     // (wie Chat-Notizen — Konsistenz, Nutzer-Wunsch). Lesemodus = Text,
     // Tap → Edit; Enter/Fokus-Verlust → speichern.
     var bodyValue by remember { mutableStateOf<TextFieldValue?>(null) }
+    val focusManager = LocalFocusManager.current
     var isEditingTitle by remember { mutableStateOf(false) }
     var titleText by remember { mutableStateOf(TextFieldValue("")) }
     val titleFocusRequester = remember { FocusRequester() }
@@ -220,17 +216,6 @@ fun NoteEditorScreen(
         if (isNew) isEditingTitle = true
     }
 
-    // Beim Wechsel in den Edit-Modus (Body): Fokus ins Body-Feld holen
-    // (Cursor-Position kommt aus dem TextFieldValue selbst).
-    LaunchedEffect(editing) {
-        if (editing && focusEditOnSwitch) {
-            focusEditOnSwitch = false
-            bodyFocusRequester.requestFocus()
-        }
-        // Bug 1: Edit-Modus VERLASSEN („Fertig“-Check, Back) → Cursor merken.
-        if (!editing) savedCursor = bodyValue?.selection?.min ?: -1
-    }
-
     // Bug 5: Bei jeder Cursor-Bewegung (Tippen/Schreiben) die Cursor-Zeile
     // in den sichtbaren Bereich scrollen. Cursor auf ~35% der Viewport-Hoehe
     // — genug Abstand zur Format-Leiste/Tastatur darunter.
@@ -239,7 +224,11 @@ fun NoteEditorScreen(
         val layout = fieldLayout ?: return@LaunchedEffect
         if (editorViewportH <= 0) return@LaunchedEffect
         val cursorRect = try {
-            layout.getCursorRect(cursorOffset)
+            layout.getCursorRect(
+                NoteBodyVisualTransformation(dimColor)
+                    .filter(AnnotatedString(bodyValue?.text ?: ""))
+                    .offsetMapping.originalToTransformed(cursorOffset)
+            )
         } catch (e: Throwable) {
             return@LaunchedEffect
         }
@@ -276,7 +265,6 @@ fun NoteEditorScreen(
     // Verlässt das Titel-Feld den Fokus → speichern + Edit-Modus beenden.
     // (onFocusChanged feuert auch beim ERSTEN Zeichnen mit isFocused=false
     // — deshalb merken wir uns, ob das Feld VORHER fokussiert war.)
-    val focusManager = LocalFocusManager.current
     fun commitTitleEdit() {
         val newTitle = titleText.text
         // Nur wirklich ändern/speichern, wenn was geändert wurde — sonst
@@ -314,7 +302,7 @@ fun NoteEditorScreen(
     // System-Back: Edit-Modus → erst zurück in den Lesemodus; sonst speichern + schließen
     BackHandler(enabled = state.loaded) {
         if (editing) {
-            editing = false
+            focusManager.clearFocus()
             vm.flushNow()
         } else {
             vm.flushNow()
@@ -506,7 +494,7 @@ fun NoteEditorScreen(
                     // (schöne Widgets); im Lesemodus Tippen auf den Text → Edit.
                     if (editing) {
                         IconButton(onClick = {
-                            editing = false
+                            focusManager.clearFocus()
                             vm.flushNow()
                         }) {
                             Icon(AppIcons.Check, contentDescription = "Fertig")
@@ -573,13 +561,10 @@ fun NoteEditorScreen(
                 .pointerInput(Unit) {
                     detectTapGestures { _ ->
                         if (!editing) {
-                            // Edit-Modus mit Cursor ans Textende (wie vorher
-                            // beim Tap auf leeren Raum).
                             val t = bodyValue?.text ?: ""
                             bodyValue = TextFieldValue(t, TextRange(t.length))
-                            cursorOffset = t.length // Bug 5
-                            focusEditOnSwitch = true
-                            editing = true
+                            cursorOffset = t.length
+                            bodyFocusRequester.requestFocus()
                         }
                     }
                 }
@@ -600,41 +585,23 @@ fun NoteEditorScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            if (!editing) {
-                // ----- LESEMODUS (Option B): echte Widgets wie früher -----
-                // GANZER Block klickbar → Edit-Modus. Checkboxen fangen ihren
-                // Tap selbst ab (kein Modus-Wechsel, togglen direkt).
-                NoteBodyReadOnly(
-                    text = currentBodyValue.text,
-                    onToggleCheckbox = { lineStart -> toggleCheckboxAt(lineStart) },
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    onTextTap = { rawOffset ->
-                        // Tap AUF den Text: Edit-Modus mit Cursor genau an
-                        // der Tap-Position (Roh-Text-Offset aus dem
-                        // Text-Layout des Lesemodus-Texts).
-                        val t = bodyValue?.text ?: ""
-                        val clamped = rawOffset.coerceIn(0, t.length)
-                        bodyValue = TextFieldValue(t, TextRange(clamped))
-                        cursorOffset = clamped // Bug 5
-                        focusEditOnSwitch = true
-                        editing = true
-                    }
-                )
-            } else {
-                // ----- EDIT-MODUS (Bug 3): EIN mehrzeiliges Feld -----
-                // Pfeiltasten + Mehrzeilen-Markierung nativ.
-                BasicTextField(
-                    value = currentBodyValue,
-                    onValueChange = { commitBody(it) },
-                    onTextLayout = { fieldLayout = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coords ->
-                            fieldOffsetInColumn = coords.positionInParent().y
-                        }
-                        .focusRequester(bodyFocusRequester)
-                        .onPreviewKeyEvent { event ->
+            // Live-Editor: immer dasselbe Feld, "editing" = Feld hat den Fokus.
+            LiveNoteField(
+                value = currentBodyValue,
+                onValueChange = { commitBody(it) },
+                onToggleCheckbox = { lineStart -> toggleCheckboxAt(lineStart) },
+                focused = editing,
+                onFocusChanged = { hasFocus ->
+                    if (editing && !hasFocus) vm.flushNow()
+                    editing = hasFocus
+                },
+                focusRequester = bodyFocusRequester,
+                onTextLayout = { fieldLayout = it },
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    fieldOffsetInColumn = coords.positionInParent().y
+                },
+                fieldModifier = Modifier
+                    .onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown || event.key != Key.Enter) {
                                 return@onPreviewKeyEvent false
                             }
@@ -671,17 +638,7 @@ fun NoteEditorScreen(
                                 }
                             }
                         }
-                        .padding(vertical = 6.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Default
-                    )
-                )
-            }
+            )
 
             Spacer(Modifier.height(80.dp))
         }
