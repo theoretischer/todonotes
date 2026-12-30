@@ -63,6 +63,7 @@ class LiveEditRulesTest {
     @Test fun emptySizedItemLeavesList() = check("[ ] ⟨g2⟩|", "[ ] ⟨g2⟩\n|", "⟨g2⟩|")
     @Test fun backspaceJoinsSizedLine() = check("a\n⟨g2⟩|b", "a\n⟨g2|b", "a|b")
     @Test fun backspaceKeepsSizeOfCheckbox() = check("[ ] ⟨g2⟩|b", "[ ] ⟨g2|b", "⟨g2⟩|b")
+    @Test fun looseSpacingIsRecognised() = assertEquals(LineStyle(spacing = 3), LineStyle.of("⟨z3⟩a"))
     @Test fun markerIsNotTakenForOldFormat() =
         assertEquals("⟨g2⟩a", NoteTextBody.migrateFromBlocks("⟨g2⟩a"))
 }

@@ -107,7 +107,11 @@ private fun CompactFormatBar(
         Column {
         if (showSizes) {
             ChoiceRow("Schrift", listOf("Klein", "Normal", "Groß", "Sehr groß"), lineStyle.size, onSize)
-            ChoiceRow("Abstand", listOf("Eng", "Normal", "Weit"), lineStyle.spacing, onSpacing)
+            // Gespeicherte Werte in Anzeige-Reihenfolge ("Locker" = 3 kam später dazu).
+            val spacings = listOf(0, 1, 3, 2)
+            ChoiceRow("Abstand", listOf("Eng", "Normal", "Locker", "Weit"), spacings.indexOf(lineStyle.spacing)) {
+                onSpacing(spacings[it])
+            }
         }
         Row(
             modifier = Modifier

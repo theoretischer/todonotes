@@ -199,8 +199,8 @@ internal class NoteBodyVisualTransformation(
     private companion object {
         /** Klein, Normal, Groß, Sehr groß. */
         val FONT_SIZES = listOf(13f, 16f, 20f, 26f)
-        /** Eng, Normal, Weit (Vielfaches der Schriftgröße). */
-        val LINE_HEIGHTS = listOf(1.2f, 1.5f, 2.1f)
+        /** Vielfaches der Schriftgröße je gespeichertem Wert: Eng, Normal, Weit, Locker. */
+        val LINE_HEIGHTS = listOf(1.2f, 1.5f, 2.1f, 1.8f)
     }
 
     override fun filter(text: AnnotatedString): TransformedText {

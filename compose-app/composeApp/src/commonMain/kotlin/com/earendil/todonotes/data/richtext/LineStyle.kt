@@ -20,8 +20,8 @@ data class LineStyle(val size: Int = NORMAL_SIZE, val spacing: Int = NORMAL_SPAC
     companion object {
         const val NORMAL_SIZE = 1
         const val NORMAL_SPACING = 1
-        private val MARKER = Regex("^⟨(?:g([023]))?(?:z([02]))?⟩")
-        private val ANYWHERE = Regex("⟨(?:g[023])?(?:z[02])?⟩")
+        private val MARKER = Regex("^⟨(?:g([023]))?(?:z([023]))?⟩")
+        private val ANYWHERE = Regex("⟨(?:g[023])?(?:z[023])?⟩")
 
         /** Länge des Zeichens am Anfang von [content] (0 = keins). */
         fun markerLength(content: String): Int = MARKER.find(content)?.value?.length ?: 0
