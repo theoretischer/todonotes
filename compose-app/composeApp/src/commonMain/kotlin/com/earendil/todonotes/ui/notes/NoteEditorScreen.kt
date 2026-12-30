@@ -233,7 +233,12 @@ fun NoteEditorScreen(
             return@LaunchedEffect
         }
         val cursorY = fieldOffsetInColumn + (cursorRect.top + cursorRect.bottom) / 2f
-        val target = (cursorY - editorViewportH * 0.35f)
+        // Solange er gut sichtbar ist, NICHT scrollen: sonst rutscht der Text beim
+        // Ziehen des Cursors unter dem Finger weg und der Cursor springt.
+        val margin = minOf(editorViewportH * 0.12f, 120f)
+        val onScreen = cursorY - editorScroll.value
+        if (onScreen >= margin && onScreen <= editorViewportH - margin) return@LaunchedEffect
+        val target = (if (onScreen < margin) cursorY - margin else cursorY - (editorViewportH - margin))
             .coerceAtLeast(0f)
             .toInt()
             .coerceIn(0, editorScroll.maxValue)
@@ -602,7 +607,16 @@ fun NoteEditorScreen(
                 },
                 fieldModifier = Modifier
                     .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown || event.key != Key.Enter) {
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft &&
+                            !event.isShiftPressed
+                        ) {
+                            val target = bodyValue?.let { LiveEditRules.leftOfCheckbox(it) }
+                            if (target != null) {
+                                commitBody(bodyValue!!.copy(selection = TextRange(target)))
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+                        if (event.type != KeyEventType.KeyDown || event.key != Key.Enter) {
                                 return@onPreviewKeyEvent false
                             }
                             val v = bodyValue ?: return@onPreviewKeyEvent false

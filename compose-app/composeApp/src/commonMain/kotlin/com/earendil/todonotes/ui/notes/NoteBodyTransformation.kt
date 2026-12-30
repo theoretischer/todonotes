@@ -85,8 +85,8 @@ internal data class PrefixLineInfo(
  */
 internal object ListPrefixRenderer {
 
-    /** Platzhalter, über dem die echte Checkbox liegt (geschütztes Leerzeichen). */
-    const val CHECKBOX_GAP = "\u00A0"
+    /** Unsichtbarer Platzhalter; der Platz für die Checkbox kommt aus der Einrückung. */
+    const val CHECKBOX_GAP = "\u200B"
 
     /** Zeilen-Zerlegung + transformierte Präfixe. Leerer Text → leere Liste. */
     fun analyze(raw: String): List<PrefixLineInfo> {
@@ -163,6 +163,11 @@ internal object ListPrefixRenderer {
         val o = offset.coerceIn(0, totalTransfLen(lines))
         val line = lines.lastOrNull { o >= it.transfStart } ?: lines.first()
         val rel = (o - line.transfStart).coerceIn(0, line.transfLen)
+        // Checkbox: vor und hinter dem Platzhalter ist derselbe Ort, nämlich der
+        // Textanfang. So landet Tippen/Ziehen nie im unsichtbaren "[ ] ".
+        if (line.type == ListType.CHECKBOX && rel < line.transfPrefixLen) {
+            return line.rawStart + line.rawPrefixLen
+        }
         return line.rawStart + (
             if (rel < line.transfPrefixLen) rel
             else line.rawPrefixLen + rel - line.transfPrefixLen
@@ -208,13 +213,12 @@ internal class NoteBodyVisualTransformation(
             val s = md.offsetMapping.originalToTransformed(l.transfStart)
             val e = md.offsetMapping.originalToTransformed(l.transfStart + l.transfLen)
             if (l.type == ListType.CHECKBOX) {
-                builder2.addStyle(SpanStyle(letterSpacing = 26.sp), s, s + 1)
                 if (l.checked) builder2.addStyle(SpanStyle(color = dimColor), s, e)
             }
             if (hasCheckbox) {
                 val end = if (index == lines.lastIndex) shown.length else e
                 if (end > paragraphStart) {
-                    val indent = if (l.type == ListType.CHECKBOX) TextIndent(restLine = 30.sp) else TextIndent.None
+                    val indent = if (l.type == ListType.CHECKBOX) TextIndent(firstLine = 30.sp, restLine = 30.sp) else TextIndent.None
                     builder2.addStyle(ParagraphStyle(textIndent = indent), paragraphStart, end)
                 }
                 paragraphStart = end

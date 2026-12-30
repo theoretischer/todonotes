@@ -16,6 +16,15 @@ internal object LiveEditRules {
         if (old.text == new.text) keepCursorOutOfPrefix(old, new)
         else keepCursorOutOfPrefix(old, joinedLines(old, new) ?: newLine(old, new) ?: deletedPrefix(old, new) ?: new)
 
+    /** Ziel für Pfeil-links am Textanfang einer Checkbox-Zeile, sonst null. */
+    fun leftOfCheckbox(value: TextFieldValue): Int? {
+        if (!value.selection.collapsed) return null
+        val cursor = value.selection.min
+        val start = lineStart(value.text, cursor)
+        val line = lineAt(value.text, start)
+        return if (start > 0 && isCheckbox(line) && cursor == start + prefixLength(line)) start - 1 else null
+    }
+
     private fun lineStart(text: String, offset: Int): Int =
         if (offset <= 0) 0 else text.lastIndexOf('\n', offset - 1) + 1
 
@@ -82,7 +91,8 @@ internal object LiveEditRules {
         val contentStart = start + prefixLength(line)
         if (cursor >= contentStart) return new
         // Pfeil-links vom Zeilenanfang: ans Ende der Zeile davor.
-        val movedLeft = old.text == new.text && old.selection.collapsed && old.selection.min == contentStart
+        val movedLeft = old.text == new.text && old.selection.collapsed &&
+            old.selection.min == contentStart && cursor == contentStart - 1
         val target = if (movedLeft && start > 0) start - 1 else contentStart
         return new.copy(selection = TextRange(target))
     }

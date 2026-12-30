@@ -110,13 +110,12 @@ internal fun LiveNoteField(
             if (shown >= l.layoutInput.text.length) return@forEachIndexed
             val row = l.getLineForOffset(shown)
             val y = topPadding + (l.getLineTop(row) + l.getLineBottom(row) - boxSize) / 2f
-            val x = l.getBoundingBox(shown).left
             key(index) {
                 RoundCheckbox(
                     checked = line.checked,
                     onCheckedChange = { onToggleCheckbox(line.rawStart) },
                     modifier = Modifier
-                        .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                        .offset { IntOffset(0, y.roundToInt()) }
                         .size(22.dp)
                 )
             }
