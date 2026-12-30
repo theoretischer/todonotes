@@ -1,5 +1,8 @@
 package com.earendil.todonotes.ui.todos
 
+import dev.theoretischer.style.SoftField
+import dev.theoretischer.style.PillButton
+import dev.theoretischer.style.ActionDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -135,12 +138,11 @@ fun TodoEditDialog(
         )
     }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surface,
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            Button(
-                onClick = {
+    ActionDialog(
+        title = if (isEdit) "Aufgabe bearbeiten" else "Neue Aufgabe",
+        yes = if (isEdit) "Speichern" else "Erstellen",
+        onClose = onDismiss,
+        onYes = {
                     if (title.isNotBlank()) {
                         val dueAt = if (hasDate) {
                             LocalDateTime(
@@ -160,104 +162,65 @@ fun TodoEditDialog(
                             )
                         )
                     }
-                },
-                enabled = title.isNotBlank()
-            ) { Text(if (isEdit) "Speichern" else "Erstellen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-        title = { Text(if (isEdit) "Aufgabe bearbeiten" else "Neue Aufgabe", fontWeight = FontWeight.SemiBold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    colors = filledTextFieldColors(),
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Aufgabe") },
-                    singleLine = true,
-                    // Satzanfang groß (Nutzer-Report: Android schreibt klein
-                    // ohne explizite KeyboardOptions)
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+        enabled = title.isNotBlank()
+    ) {
+        SoftField(
+            title, { title = it }, "", label = "Aufgabe",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        )
+
+        SoftField(
+            notes, { notes = it }, "", label = "Notizen (optional)", lines = 2,
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        )
+
+        // Datum/Uhrzeit Toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RoundCheckbox(checked = hasDate, onCheckedChange = { hasDate = it })
+            Text("Datum & Uhrzeit", style = MaterialTheme.typography.bodyMedium)
+        }
+
+        if (hasDate) {
+            PillButton(formatDueShort(year, month, day, hour, minute), accent = false, Modifier.fillMaxWidth()) { showDatePicker = true }
+        }
+
+        HorizontalDivider()
+
+        // Wiederholung (Samsung-Reminder-Stil)
+        RecurrenceEditor(
+            state = recurrenceState,
+            onStateChange = { recurrenceState = it }
+        )
+
+        HorizontalDivider()
+
+        // Benachrichtigungs-Stil (M8)
+        NotificationStyleDropdown(
+            selected = notificationStyle,
+            onSelect = { notificationStyle = it }
+        )
+
+        HorizontalDivider()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RoundCheckbox(checked = logToHistory, onCheckedChange = { logToHistory = it })
+            Column(modifier = Modifier.weight(1f)) {
+                Text("In Verlauf eintragen", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Nach Abschluss sichtbar im Verlauf",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                TextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    colors = filledTextFieldColors(),
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Notizen (optional)") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
-
-                // Datum/Uhrzeit Toggle
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RoundCheckbox(checked = hasDate, onCheckedChange = { hasDate = it })
-                    Text("Datum & Uhrzeit", style = MaterialTheme.typography.bodyMedium)
-                }
-
-                if (hasDate) {
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Symbols.Clock, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        // M14m: "Di, 24. Nov · 00:00" statt "2026-11-24 00:00"
-                        Text(
-                            formatDueShort(year, month, day, hour, minute)
-                        )
-                    }
-                }
-
-                HorizontalDivider()
-
-                // Wiederholung (Samsung-Reminder-Stil)
-                RecurrenceEditor(
-                    state = recurrenceState,
-                    onStateChange = { recurrenceState = it }
-                )
-
-                HorizontalDivider()
-
-                // Benachrichtigungs-Stil (M8)
-                NotificationStyleDropdown(
-                    selected = notificationStyle,
-                    onSelect = { notificationStyle = it }
-                )
-
-                HorizontalDivider()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RoundCheckbox(checked = logToHistory, onCheckedChange = { logToHistory = it })
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("In Verlauf eintragen", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Nach Abschluss sichtbar im Verlauf",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
             }
         }
-    )
+    }
 }
 
 

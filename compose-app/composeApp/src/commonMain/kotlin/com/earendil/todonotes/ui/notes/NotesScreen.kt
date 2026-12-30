@@ -2,6 +2,7 @@
 
 package com.earendil.todonotes.ui.notes
 
+import dev.theoretischer.style.NameDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -532,34 +533,7 @@ private fun CreateFolderDialog(
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surface,
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = { if (name.isNotBlank()) onCreate(name.trim()) },
-                enabled = name.isNotBlank()
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-        title = { Text(title) },
-        text = {
-            TextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Name") },
-                singleLine = true,
-                // Satzanfang groß (Nutzer-Report: Notiz-/Ordner-Namen
-                // wurden am Handy klein angeschlagen)
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences
-                ),
-                colors = filledTextFieldColors(),
-                shape = RoundedCornerShape(16.dp)
-            )
-        }
-    )
+    NameDialog(title, "Name", onDismiss, initialName, yes = confirmLabel, onSave = onCreate)
 }
 
 /** Extrahiert reinen Text aus dem ersten Paragraph als Listen-Vorschau. */

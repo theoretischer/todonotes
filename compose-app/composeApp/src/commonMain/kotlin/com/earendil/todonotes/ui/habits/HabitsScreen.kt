@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.ConfirmDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -256,25 +257,14 @@ fun HabitsScreen(
 
     if (finishConfirmHabit != null) {
         val h = finishConfirmHabit!!
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surface,
-            onDismissRequest = { finishConfirmHabit = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    finishConfirmHabit = null
-                    onFinishPeriod(h.id)
-                }) { Text("Abschließen") }
-            },
-            dismissButton = {
-                TextButton(onClick = { finishConfirmHabit = null }) { Text("Abbrechen") }
-            },
-            title = { Text("Periode abschließen?") },
-            text = {
-                Text("\"${h.title}\": die aktuelle Periode wird in den Verlauf " +
-                     "eingetragen (mit aktuellem Stand) und der Zähler auf 0 " +
-                     "zurückgesetzt. Die neue Periode beginnt jetzt.")
-            }
-        )
+        ConfirmDialog(
+            "Periode abschließen?",
+            "\"${h.title}\": die aktuelle Periode wird in den Verlauf eingetragen (mit aktuellem Stand) " +
+                "und der Zähler auf 0 zurückgesetzt. Die neue Periode beginnt jetzt.",
+            "Abschließen",
+            onClose = { finishConfirmHabit = null },
+            danger = false
+        ) { onFinishPeriod(h.id) }
     }
 }
 

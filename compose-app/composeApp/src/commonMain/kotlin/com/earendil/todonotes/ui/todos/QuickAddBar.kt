@@ -2,6 +2,8 @@
 
 package com.earendil.todonotes.ui.todos
 
+import dev.theoretischer.style.PillButton
+import dev.theoretischer.style.SoftDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -230,7 +232,7 @@ fun QuickAddBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 QuickOptionButton(
-                    icon = if (hasDate) Symbols.Calendar else Symbols.Calendar,
+                    icon = Symbols.Calendar,
                     contentDescription = "Datum & Uhrzeit",
                     // Nur wenn gesetzt: gewähltes Datum zeigen (sonst kein Text —
                     // ausgewählt = farbiger Icon).
@@ -246,7 +248,7 @@ fun QuickAddBar(
                 )
                 Box {
                     QuickOptionButton(
-                        icon = if (recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE) Symbols.Repeat else Symbols.Repeat,
+                        icon = Symbols.Repeat,
                         contentDescription = "Wiederholung",
                         label = null,
                         selected = recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE,
@@ -259,34 +261,22 @@ fun QuickAddBar(
                     // funktionieren überall. Mobile bleibt beim Bottom-Sheet,
                     // Samsung-Reminder-Stil.)
                     if (wideLayout && showRecurrenceSheet) {
-                        AlertDialog(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            onDismissRequest = { showRecurrenceSheet = false },
-                            confirmButton = {
-                                TextButton(onClick = { showRecurrenceSheet = false }) {
-                                    Text("Fertig")
-                                }
-                            },
-                            title = { Text("Wiederholung") },
-                            text = {
-                                Column(
-                                    modifier = Modifier
-                                        .width(360.dp)
-                                        .verticalScroll(rememberScrollState())
-                                ) {
-                                    RecurrenceEditor(
-                                        state = recurrenceState,
-                                        onStateChange = { recurrenceState = it },
-                                        showTitle = false
-                                    )
-                                }
+                        SoftDialog({ showRecurrenceSheet = false }) { closer ->
+                            Text("Wiederholung", style = MaterialTheme.typography.titleLarge)
+                            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                RecurrenceEditor(
+                                    state = recurrenceState,
+                                    onStateChange = { recurrenceState = it },
+                                    showTitle = false
+                                )
                             }
-                        )
+                            PillButton("Fertig", accent = true, Modifier.fillMaxWidth()) { closer.close {} }
+                        }
                     }
                 }
                 Box {
                     QuickOptionButton(
-                        icon = if (notificationStyle != NotificationStyle.SILENT.value) Symbols.Bell else Symbols.Bell,
+                        icon = Symbols.Bell,
                         contentDescription = "Benachrichtigung",
                         label = null,
                         selected = notificationStyle != NotificationStyle.SILENT.value,
@@ -296,7 +286,7 @@ fun QuickAddBar(
                         DropdownMenuItem(
                             text = { Text("Vollbild") },
                             onClick = { notificationStyle = NotificationStyle.FULLSCREEN.value; showNotificationMenu = false },
-                            leadingIcon = { Icon(Symbols.Bell, null) }
+                            leadingIcon = { Icon(Symbols.AlarmClock, null) }
                         )
                         DropdownMenuItem(
                             text = { Text("Benachrichtigung") },
@@ -311,14 +301,14 @@ fun QuickAddBar(
                     }
                 }
                 QuickOptionButton(
-                    icon = if (logToHistory) Symbols.History else Symbols.History,
+                    icon = Symbols.History,
                     contentDescription = "In Verlauf eintragen",
                     label = null,
                     selected = logToHistory,
                     onClick = { logToHistory = !logToHistory }
                 )
                 QuickOptionButton(
-                    icon = if (notesOpen) Symbols.NotebookText else Symbols.NotebookText,
+                    icon = Symbols.NotebookText,
                     contentDescription = "Notizen",
                     label = null,
                     selected = notesOpen,

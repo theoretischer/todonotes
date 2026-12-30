@@ -1,5 +1,7 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.SoftField
+import dev.theoretischer.style.ActionDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -325,42 +327,27 @@ private fun HabitPeriodSection(
 
     editingPeriod?.let { p ->
         var editValue by remember(p) { mutableStateOf(p.count.toString()) }
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surface,
-            onDismissRequest = { editingPeriod = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val n = editValue.toIntOrNull() ?: 0
-                    if (n >= 0 && n != p.count && p.endExclusive != null) {
-                        onSetPeriodCount(habit.id, p.start, p.endExclusive, n)
-                    }
-                    editingPeriod = null
-                }) { Text("Speichern") }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingPeriod = null }) { Text("Abbrechen") }
-            },
-            title = { Text("Anzahl korrigieren") },
-            text = {
-                Column {
-                    Text(
-                        "Zeitraum: ${periodRangeLabel(p)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = editValue,
-                        onValueChange = { editValue = it.filter { c -> c.isDigit() } },
-                        colors = filledTextFieldColors(),
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("Anzahl") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+        ActionDialog(
+            "Anzahl korrigieren",
+            "Speichern",
+            onClose = { editingPeriod = null },
+            onYes = {
+                val n = editValue.toIntOrNull() ?: 0
+                if (n >= 0 && n != p.count && p.endExclusive != null) {
+                    onSetPeriodCount(habit.id, p.start, p.endExclusive, n)
                 }
             }
-        )
+        ) {
+            Text(
+                "Zeitraum: ${periodRangeLabel(p)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SoftField(
+                editValue, { editValue = it.filter { c -> c.isDigit() } }, "", label = "Anzahl",
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+        }
     }
 }
 

@@ -1,5 +1,8 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.SoftField
+import dev.theoretischer.style.PillButton
+import dev.theoretischer.style.ActionDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -102,12 +105,15 @@ fun HabitEditDialog(
         }
     }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surface,
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            Button(
-                onClick = {
+    ActionDialog(
+        title = when {
+            isEdit -> "Bearbeiten"
+            type == HabitType.SATISFACTION -> "Neues Zufriedenheits-Tracking"
+            else -> "Neue Gewohnheit"
+        },
+        yes = if (isEdit) "Speichern" else "Erstellen",
+        onClose = onDismiss,
+        onYes = {
                     if (title.isNotBlank()) {
                         val startDateMillis = startDate.atStartOfDayIn(tz).toEpochMilliseconds()
                         onSubmit(
@@ -124,130 +130,86 @@ fun HabitEditDialog(
                             )
                         )
                     }
-                },
-                enabled = title.isNotBlank()
-            ) { Text(if (isEdit) "Speichern" else "Erstellen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-        title = {
-            Text(
-                when {
-                    isEdit -> "Bearbeiten"
-                    type == HabitType.SATISFACTION -> "Neues Zufriedenheits-Tracking"
-                    else -> "Neue Gewohnheit"
-                },
-                fontWeight = FontWeight.SemiBold
+        enabled = title.isNotBlank()
+    ) {
+        SoftField(
+            title, { title = it }, "", label = "Gewohnheit",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        )
+
+        SoftField(
+            notes, { notes = it }, "", label = "Notizen (optional)", lines = 2,
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        )
+
+        if (type == HabitType.HABIT) {
+            HorizontalDivider()
+
+            // Startdatum (Reset-Anchor)
+            PillButton(formatStartLabel(startDate.year, startDate.monthNumber, startDate.dayOfMonth), accent = false, Modifier.fillMaxWidth()) { showDatePicker = true }
+
+            HorizontalDivider()
+
+            // Zeitraum (vereinfacht, inline n)
+            HabitCadencePicker(
+                cadenceType = cadenceType,
+                interval = interval,
+                onCadenceChange = { cadenceType = it },
+                onIntervalChange = { interval = it },
+                // M14m: Ziel (goalCount) wird im CadencePicker selbst
+                // editiert (Stepper-Zeile über den Chips) — das separate
+                // „Ziel: n mal"-Feld ist damit weg.
+                goalCount = goalCount,
+                onGoalCountChange = { goalCount = it }
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    colors = filledTextFieldColors(),
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Gewohnheit") },
-                    singleLine = true,
-                    // Satzanfang groß (Nutzer-Report)
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
 
-                TextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    colors = filledTextFieldColors(),
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Notizen (optional)") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
-
-                if (type == HabitType.HABIT) {
-                    HorizontalDivider()
-
-                    // Startdatum (Reset-Anchor)
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Symbols.Clock, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(formatStartLabel(startDate.year, startDate.monthNumber, startDate.dayOfMonth))
-                    }
-
-                    HorizontalDivider()
-
-                    // Zeitraum (vereinfacht, inline n)
-                    HabitCadencePicker(
-                        cadenceType = cadenceType,
-                        interval = interval,
-                        onCadenceChange = { cadenceType = it },
-                        onIntervalChange = { interval = it },
-                        // M14m: Ziel (goalCount) wird im CadencePicker selbst
-                        // editiert (Stepper-Zeile über den Chips) — das separate
-                        // „Ziel: n mal"-Feld ist damit weg.
-                        goalCount = goalCount,
-                        onGoalCountChange = { goalCount = it }
-                    )
-
-                    HorizontalDivider()
-                } else {
-                    // SATISFACTION: Startwert-Slider 0-10
-                    HorizontalDivider()
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Startwert", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "$rating / 10",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Slider(
-                            value = rating.toFloat(),
-                            onValueChange = { rating = it.toInt() },
-                            valueRange = 0f..10f,
-                            steps = 9
-                        )
-                    }
-                }
-
-                HorizontalDivider()
-
+            HorizontalDivider()
+        } else {
+            // SATISFACTION: Startwert-Slider 0-10
+            HorizontalDivider()
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundCheckbox(checked = logToHistory, onCheckedChange = { logToHistory = it })
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("In Verlauf eintragen", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (type == HabitType.SATISFACTION)
-                                "Jede Änderung (+/−) wird im Verlauf eingetragen"
-                            else
-                                "Pro abgelaufener Periode wird der Stand eingetragen",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text("Startwert", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "$rating / 10",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
+                Slider(
+                    value = rating.toFloat(),
+                    onValueChange = { rating = it.toInt() },
+                    valueRange = 0f..10f,
+                    steps = 9
+                )
             }
         }
-    )
+
+        HorizontalDivider()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RoundCheckbox(checked = logToHistory, onCheckedChange = { logToHistory = it })
+            Column(modifier = Modifier.weight(1f)) {
+                Text("In Verlauf eintragen", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (type == HabitType.SATISFACTION)
+                        "Jede Änderung (+/−) wird im Verlauf eingetragen"
+                    else
+                        "Pro abgelaufener Periode wird der Stand eingetragen",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 

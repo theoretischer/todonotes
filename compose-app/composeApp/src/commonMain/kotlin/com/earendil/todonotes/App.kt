@@ -1,5 +1,6 @@
 package com.earendil.todonotes
 
+import dev.theoretischer.style.BlurBehindDialogs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,13 +35,16 @@ fun App(container: AppContainer) {
     }
 
     TodoNotesTheme(darkTheme = dark) {
-        TodoNotesApp(
-            container = container,
-            themePref = themePref,
-            onThemePrefChange = {
-                container.syncPrefs.themePref = it
-                themePref = it
-            }
-        )
+        // Wie in hermes-assistant: Solange ein Fenster offen ist, verschwimmt alles dahinter.
+        BlurBehindDialogs {
+            TodoNotesApp(
+                container = container,
+                themePref = themePref,
+                onThemePrefChange = {
+                    container.syncPrefs.themePref = it
+                    themePref = it
+                }
+            )
+        }
     }
 }

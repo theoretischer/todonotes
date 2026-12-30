@@ -5,6 +5,9 @@
 
 package com.earendil.todonotes.ui.chat
 
+import dev.theoretischer.style.PillButton
+import dev.theoretischer.style.SoftField
+import dev.theoretischer.style.SoftDialog
 import dev.theoretischer.style.Symbols
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -690,40 +693,19 @@ private fun EditMessageDialog(
 ) {
     var editText by remember { mutableStateOf(message.text) }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surface,
-        onDismissRequest = onDismiss,
-        title = { Text("Nachricht bearbeiten") },
-        text = {
-            TextField(
-                value = editText,
-                onValueChange = { editText = it },
-                colors = filledTextFieldColors(),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences
-                )
-            )
-        },
-        confirmButton = {
-            // M14n: nur Icon — der Text ist überflüssig (Icon spricht für sich).
-            Button(
-                onClick = { onConfirm(editText) },
+    SoftDialog(onDismiss) { closer ->
+        Text("Nachricht bearbeiten", style = MaterialTheme.typography.titleLarge)
+        SoftField(
+            editText, { editText = it }, "", lines = 2,
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Löschen", accent = false, Modifier.weight(1f), danger = true) { closer.close(onDelete) }
+            PillButton("Abbrechen", accent = false, Modifier.weight(1f)) { closer.close {} }
+            PillButton(
+                "Speichern", accent = true, Modifier.weight(1f),
                 enabled = editText.isNotBlank() && editText != message.text
-            ) {
-                Icon(Symbols.Check, contentDescription = "Speichern")
-            }
-        },
-        dismissButton = {
-            Row {
-                // M14n: Löschen links als Icon-Button (rot), Abbrechen nur Text.
-                TextButton(onClick = onDelete) {
-                    Icon(Symbols.Trash, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
-                }
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-            }
+            ) { closer.close { onConfirm(editText) } }
         }
-    )
+    }
 }
