@@ -495,16 +495,6 @@ fun NoteEditorScreen(
                     }
                 },
                 actions = {
-                    // Modus-Wechsel (Option B): Häkchen = zurück in den Lesemodus
-                    // (schöne Widgets); im Lesemodus Tippen auf den Text → Edit.
-                    if (editing) {
-                        IconButton(onClick = {
-                            focusManager.clearFocus()
-                            vm.flushNow()
-                        }) {
-                            Icon(AppIcons.Check, contentDescription = "Fertig")
-                        }
-                    }
                     com.earendil.todonotes.ui.components.SyncIndicator(
                         syncState = syncState,
                         modifier = Modifier.padding(end = 12.dp)
