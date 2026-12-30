@@ -20,7 +20,7 @@ import kotlin.test.Test
 class LivePreviewTest {
     @Test fun render() {
         val out = System.getenv("PREVIEW_PNG") ?: return
-        val body = "Einkauf\n[ ] Milch\n[x] Brot vom Bäcker\n[ ] Eine sehr lange Zeile, die sicher umbrechen muss, damit man die Einrückung sieht\n[ ] \n\nNormaler Text mit **fett**\n- Punkt\n[ ] Letzte\n"
+        val body = "Ein *kursives* Wort\n*am Anfang* und **fett** und __unter__\n[ ] *kursiv in Checkbox*\nEinkauf\n[ ] Milch\n[x] Brot vom Bäcker\n[ ] Eine sehr lange Zeile, die sicher umbrechen muss, damit man die Einrückung sieht\n[ ] \n\nNormaler Text mit **fett**\n- Punkt\n[ ] Letzte\n"
         val scene = ImageComposeScene(800, 900, Density(2f)) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {

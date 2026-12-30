@@ -160,7 +160,9 @@ object NoteTextBody {
     const val MD_UNDERLINE = "__"
 
     private val BOLD_REGEX = Regex("\\*\\*([^*]+)\\*\\*")
-    private val ITALIC_REGEX = Regex("\\*([^*]+)\\*")
+    // Nur EINZELNE Sternchen (die von **fett** zählen nicht) und direkt am Wort
+    // (ein loses "2 * 3" ist kein Kursiv).
+    private val ITALIC_REGEX = Regex("(?<!\\*)\\*(?![*\\s])([^*]+)(?<![*\\s])\\*(?!\\*)")
     private val UNDERLINE_REGEX = Regex("__([^_]+)__")
 
     /** Marker-Paar für einen Stil (open == close). */
@@ -244,6 +246,12 @@ object NoteTextBody {
      */
     fun toggleInlineStyle(text: String, start: Int, end: Int, style: InlineStyle): Triple<String, Int, Int> {
         val m = marker(style)
+        // Leerzeichen am Rand der Auswahl bleiben außerhalb der Marker.
+        var from = start
+        var to = end
+        while (from < to && text[from].isWhitespace()) from++
+        while (to > from && text[to - 1].isWhitespace()) to--
+        if (from < to && (from != start || to != end)) return toggleInlineStyle(text, from, to, style)
         val before = text.substring(0, start)
         val sel = text.substring(start, end)
         val after = text.substring(end)
@@ -254,7 +262,8 @@ object NoteTextBody {
             return Triple(before + inner + after, start, start + inner.length)
         }
         // Fall B: Marker umschließen die Auswahl von außen
-        if (before.endsWith(m) && after.startsWith(m)) {
+        val partOfBold = style == InlineStyle.ITALIC && before.endsWith(MD_BOLD) && after.startsWith(MD_BOLD)
+        if (before.endsWith(m) && after.startsWith(m) && !partOfBold) {
             return Triple(
                 before.removeSuffix(m) + sel + after.removePrefix(m),
                 start - m.length,
