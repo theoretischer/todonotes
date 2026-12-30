@@ -20,7 +20,7 @@ import kotlin.test.Test
 class LivePreviewTest {
     @Test fun render() {
         val out = System.getenv("PREVIEW_PNG") ?: return
-        val body = "Ein *kursives* Wort\n*am Anfang* und **fett** und __unter__\n[ ] *kursiv in Checkbox*\nEinkauf\n[ ] Milch\n[x] Brot vom Bäcker\n[ ] Eine sehr lange Zeile, die sicher umbrechen muss, damit man die Einrückung sieht\n[ ] \n\nNormaler Text mit **fett**\n- Punkt\n[ ] Letzte\n"
+        val body = "⟨g3⟩Sehr große Überschrift\n⟨g2⟩Groß\nNormal\n⟨g0⟩Klein\n[ ] ⟨g2⟩große Checkbox, die lang genug ist, dass sie in die zweite Zeile umbrechen muss\n[ ] ⟨g0z0⟩klein und eng\n[ ] ⟨g0z0⟩klein und eng\n⟨z2⟩weit\n⟨z2⟩weit\n⟨g2⟩\n- ⟨g2⟩Punkt\nEnde"
         val scene = ImageComposeScene(800, 900, Density(2f)) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
@@ -35,7 +35,7 @@ class LivePreviewTest {
 
     /** Zufällige Texte: kein Absturz beim Umformen, Zeichnen und Tippen. */
     @Test fun randomInput() {
-        val parts = listOf("\n", "\n", "[ ] ", "[x] ", "- ", "→ ", "3. ", "*", "**", "__", "a", " ", "wort", "[", "]")
+        val parts = listOf("\n", "\n", "[ ] ", "[x] ", "- ", "→ ", "3. ", "*", "**", "__", "a", " ", "wort", "[", "]", "⟨g3⟩", "⟨g0z2⟩", "⟨", "⟩")
         val rnd = kotlin.random.Random(1)
         var text = androidx.compose.runtime.mutableStateOf(TextFieldValue(""))
         val scene = ImageComposeScene(300, 600, Density(1f)) {

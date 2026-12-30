@@ -43,7 +43,7 @@ fun appendSharedTextToText(bodyText: String, rawText: String): String {
         val lastType = last?.let { NoteTextBody.detectListType(it) }
         if (lastType != null) {
             val content = NoteTextBody.stripPrefix(last ?: "")
-            if (content.isBlank()) {
+            if (LineStyle.remove(content).isBlank()) {
                 // Leeres Item → Text hinter das Präfix. Checkbox-Haken-
                 // Status ([x] vs [ ]) bleibt wie er ist.
                 val prefix = last!!.substring(0, last.length - content.length)

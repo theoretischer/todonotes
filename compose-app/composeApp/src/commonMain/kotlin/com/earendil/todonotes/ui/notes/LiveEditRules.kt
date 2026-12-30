@@ -2,6 +2,7 @@ package com.earendil.todonotes.ui.notes
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.earendil.todonotes.data.richtext.LineStyle
 import com.earendil.todonotes.data.richtext.ListType
 import com.earendil.todonotes.data.richtext.NoteTextBody
 
@@ -22,7 +23,7 @@ internal object LiveEditRules {
         val cursor = value.selection.min
         val start = lineStart(value.text, cursor)
         val line = lineAt(value.text, start)
-        return if (start > 0 && isCheckbox(line) && cursor == start + prefixLength(line)) start - 1 else null
+        return if (start > 0 && hasHidden(line) && cursor == start + prefixLength(line)) start - 1 else null
     }
 
     private fun lineStart(text: String, offset: Int): Int =
@@ -31,7 +32,13 @@ internal object LiveEditRules {
     private fun lineAt(text: String, start: Int): String =
         text.substring(start, text.indexOf('\n', start).let { if (it < 0) text.length else it })
 
-    private fun prefixLength(line: String): Int = line.length - NoteTextBody.stripPrefix(line).length
+    private fun prefixLength(line: String): Int = LineStyle.prefixLength(line)
+
+    private fun markerOf(line: String): String =
+        NoteTextBody.stripPrefix(line).let { it.take(LineStyle.markerLength(it)) }
+
+    /** Hat die Zeile am Anfang etwas Unsichtbares? */
+    private fun hasHidden(line: String) = isCheckbox(line) || markerOf(line).isNotEmpty()
 
     private fun isCheckbox(line: String) = NoteTextBody.detectListType(line) == ListType.CHECKBOX
 
@@ -45,17 +52,27 @@ internal object LiveEditRules {
         val at = removedAt(old.text, new.text, new.selection.min) ?: return null
         if (old.text[at] != '\n') return null
         val next = lineAt(old.text, at + 1)
-        if (!isCheckbox(next)) return null
+        if (!hasHidden(next)) return null
         return TextFieldValue(new.text.removeRange(at, at + prefixLength(next)), TextRange(at))
     }
 
-    /** Rücktaste direkt hinter der Checkbox: die ganze Checkbox verschwindet. */
+    /**
+     * Rücktaste am Textanfang: erst verschwindet Checkbox bzw. Listen-Zeichen
+     * (die Größe bleibt); bei einer reinen Größen-Zeile rutscht sie hoch.
+     */
     private fun deletedPrefix(old: TextFieldValue, new: TextFieldValue): TextFieldValue? {
         val at = removedAt(old.text, new.text, new.selection.min) ?: return null
         val start = lineStart(old.text, at)
         val line = lineAt(old.text, start)
-        if (!isCheckbox(line) || at != start + prefixLength(line) - 1) return null
-        return TextFieldValue(old.text.removeRange(start, start + prefixLength(line)), TextRange(start))
+        if (!hasHidden(line) || at != start + prefixLength(line) - 1) return null
+        val marker = markerOf(line)
+        val listLength = prefixLength(line) - marker.length
+        return when {
+            isCheckbox(line) || (marker.isNotEmpty() && listLength > 0) ->
+                TextFieldValue(old.text.removeRange(start, start + listLength), TextRange(start + marker.length))
+            start == 0 -> TextFieldValue(old.text.removeRange(0, marker.length), TextRange(0))
+            else -> TextFieldValue(old.text.removeRange(start - 1, start + marker.length), TextRange(start - 1))
+        }
     }
 
     /** Enter von der Bildschirmtastatur: Liste fortsetzen bzw. verlassen. */
@@ -65,18 +82,22 @@ internal object LiveEditRules {
         if (new.text[at] != '\n' || new.text.removeRange(at, at + 1) != old.text) return null
         val start = lineStart(old.text, at)
         val line = lineAt(old.text, start)
-        val type = NoteTextBody.detectListType(line) ?: return null
+        val type = NoteTextBody.detectListType(line)
+        val marker = markerOf(line)
+        if (type == null && marker.isEmpty()) return null
         val prefixLen = prefixLength(line)
         if (at < start + prefixLen) return null
-        if (NoteTextBody.stripPrefix(line).isBlank()) {
-            return TextFieldValue(old.text.removeRange(start, start + prefixLen), TextRange(start))
+        if (type != null && line.length == prefixLen) {
+            // Leere Listen-Zeile: Liste verlassen, Größe behalten.
+            return TextFieldValue(old.text.removeRange(start, start + prefixLen - marker.length), TextRange(start + marker.length))
         }
         val prefix = when (type) {
+            null -> ""
             ListType.BULLET -> NoteTextBody.BULLET_PREFIX
             ListType.CHECKBOX -> NoteTextBody.CHECKBOX_OPEN
             ListType.ARROW -> NoteTextBody.ARROW_PREFIX
             ListType.ORDERED -> "${line.substringBefore('.').toInt() + 1}. "
-        }
+        } + marker
         val text = new.text.substring(0, at + 1) + prefix + new.text.substring(at + 1)
         return TextFieldValue(text, TextRange(at + 1 + prefix.length))
     }
@@ -87,7 +108,7 @@ internal object LiveEditRules {
         val cursor = new.selection.min
         val start = lineStart(new.text, cursor)
         val line = lineAt(new.text, start)
-        if (!isCheckbox(line)) return new
+        if (!hasHidden(line)) return new
         val contentStart = start + prefixLength(line)
         if (cursor >= contentStart) return new
         // Pfeil-links vom Zeilenanfang: ans Ende der Zeile davor.

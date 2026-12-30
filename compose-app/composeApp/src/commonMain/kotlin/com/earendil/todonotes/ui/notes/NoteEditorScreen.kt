@@ -5,6 +5,8 @@
 package com.earendil.todonotes.ui.notes
 
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.earendil.todonotes.data.richtext.LineStyle
 import com.earendil.todonotes.data.richtext.ListType
 import com.earendil.todonotes.data.richtext.NoteTextBody
 import com.earendil.todonotes.ui.BackHandler
@@ -89,14 +92,23 @@ private fun CompactFormatBar(
     onArrow: () -> Unit,
     onBold: () -> Unit,
     onItalic: () -> Unit,
-    onUnderline: () -> Unit
+    onUnderline: () -> Unit,
+    lineStyle: LineStyle,
+    onSize: (Int) -> Unit,
+    onSpacing: (Int) -> Unit
 ) {
+    var showSizes by remember { mutableStateOf(false) }
     androidx.compose.material3.Surface(
         modifier = modifier,
         // M14h: surface wie die TopBar (vorher surfaceContainer = das
         // Grau, das sonst nirgends als Fläche vorkommt).
         color = MaterialTheme.colorScheme.surface
     ) {
+        Column {
+        if (showSizes) {
+            ChoiceRow("Schrift", listOf("Klein", "Normal", "Groß", "Sehr groß"), lineStyle.size, onSize)
+            ChoiceRow("Abstand", listOf("Eng", "Normal", "Weit"), lineStyle.spacing, onSpacing)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -126,6 +138,47 @@ private fun CompactFormatBar(
             IconButton(onClick = onArrow, modifier = Modifier.size(32.dp)) {
                 Icon(AppIcons.Quote, contentDescription = "Pfeil-Liste")
             }
+            IconButton(onClick = { showSizes = !showSizes }, modifier = Modifier.size(32.dp)) {
+                Text(
+                    "Aa",
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (showSizes) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        }
+    }
+}
+
+/** Eine Auswahlzeile über der Format-Leiste; die aktuelle Wahl ist hinterlegt. */
+@Composable
+private fun ChoiceRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(60.dp)
+        )
+        options.forEachIndexed { index, name ->
+            Text(
+                name,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        if (index == selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
         }
     }
 }
@@ -419,6 +472,18 @@ fun NoteEditorScreen(
         commitBody(TextFieldValue(newText, TextRange(newStart, newEnd)))
     }
 
+    fun currentLineStyle(): LineStyle {
+        val v = bodyValue ?: return LineStyle()
+        val start = lineStartOf(v.text, v.selection.min)
+        return LineStyle.of(NoteTextBody.stripPrefix(v.text.substring(start, lineEndOf(v.text, start))))
+    }
+
+    fun setLineStyle(size: Int? = null, spacing: Int? = null) {
+        val v = bodyValue ?: return
+        val (text, start, end) = LineStyle.apply(v.text, v.selection.min, v.selection.max, size, spacing)
+        commitBody(TextFieldValue(text, TextRange(start, end)))
+    }
+
     // --- UI ---
 
     if (!state.loaded || bodyValue == null) {
@@ -537,7 +602,10 @@ fun NoteEditorScreen(
                     onArrow = { toggleListType(ListType.ARROW) },
                     onBold = { toggleInlineStyleActive(NoteTextBody.InlineStyle.BOLD) },
                     onItalic = { toggleInlineStyleActive(NoteTextBody.InlineStyle.ITALIC) },
-                    onUnderline = { toggleInlineStyleActive(NoteTextBody.InlineStyle.UNDERLINE) }
+                    onUnderline = { toggleInlineStyleActive(NoteTextBody.InlineStyle.UNDERLINE) },
+                    lineStyle = currentLineStyle(),
+                    onSize = { setLineStyle(size = it) },
+                    onSpacing = { setLineStyle(spacing = it) }
                 )
             }
         }
@@ -609,42 +677,8 @@ fun NoteEditorScreen(
                                 return@onPreviewKeyEvent true
                             }
                         }
-                        if (event.type != KeyEventType.KeyDown || event.key != Key.Enter) {
-                                return@onPreviewKeyEvent false
-                            }
-                            val v = bodyValue ?: return@onPreviewKeyEvent false
-                            val text = v.text
-                            val cursor = rawCursor(v)
-                            val lineStart = lineStartOf(text, cursor)
-                            val lineEnd = lineEndOf(text, lineStart)
-                            val fullLine = text.substring(lineStart, lineEnd)
-                            val type = NoteTextBody.detectListType(fullLine)
-                            val content = NoteTextBody.stripPrefix(fullLine)
-                            when {
-                                type == null -> false // normale Zeile: Default-\n
-                                content.isBlank() -> {
-                                    // Leere Listen-Zeile: Präfix raus (= Liste
-                                    // verlassen), kein Zeilenumbruch — wie vorher.
-                                    val newText = text.substring(0, lineStart) + text.substring(lineEnd)
-                                    commitBody(TextFieldValue(newText, TextRange(lineStart)))
-                                    true
-                                }
-                                else -> {
-                                    // Listen-Fortsetzung: \n + passender Präfix.
-                                    // Checkbox: immer [ ] (frisch). Geordnet: nächste Nummer.
-                                    val prefix = when (type) {
-                                        ListType.BULLET -> NoteTextBody.BULLET_PREFIX
-                                        ListType.CHECKBOX -> NoteTextBody.CHECKBOX_OPEN
-                                        ListType.ARROW -> NoteTextBody.ARROW_PREFIX
-                                        ListType.ORDERED -> "${orderedNumber(text, lineStart) + 1}. "
-                                    }
-                                    val newText = text.substring(0, cursor) + "\n" + prefix + text.substring(cursor)
-                                    val newCursor = cursor + 1 + prefix.length
-                                    commitBody(TextFieldValue(newText, TextRange(newCursor)))
-                                    true
-                                }
-                            }
-                        }
+                        false
+                    }
             )
 
             Spacer(Modifier.height(80.dp))

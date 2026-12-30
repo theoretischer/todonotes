@@ -35,6 +35,7 @@ import com.earendil.todonotes.data.entity.Folder
 import com.earendil.todonotes.data.entity.Note
 import com.earendil.todonotes.data.entity.NoteType
 import com.earendil.todonotes.ui.BackHandler
+import com.earendil.todonotes.data.richtext.LineStyle
 import com.earendil.todonotes.data.richtext.NoteTextBody
 import com.earendil.todonotes.ui.Crumb
 import com.earendil.todonotes.ui.NotesViewModel
@@ -541,9 +542,13 @@ private fun notePreview(note: Note): String {
     if (note.type == NoteType.CHAT) return "Chat-Notiz"
     val text = NoteTextBody.migrateFromBlocks(note.bodyJson)
     return text.lineSequence()
-        .firstOrNull { it.isNotBlank() }
+        .firstOrNull { LineStyle.remove(it).isNotBlank() }
         ?.trim()
-        ?.let { NoteTextBody.stripPrefix(it).trim() }
+        ?.let { line ->
+            val content = LineStyle.remove(NoteTextBody.stripPrefix(line))
+            // Vorschau ohne Sternchen und andere Stil-Zeichen.
+            NoteTextBody.parseInlineStyles(content).joinToString("") { it.text }.trim()
+        }
         ?: ""
 }
 

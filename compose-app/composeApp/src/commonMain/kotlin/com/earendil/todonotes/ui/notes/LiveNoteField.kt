@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.earendil.todonotes.data.richtext.LineStyle
 import com.earendil.todonotes.ui.components.RoundCheckbox
 import com.earendil.todonotes.ui.components.UrlMatch
 import com.earendil.todonotes.ui.components.appendLinkified
@@ -105,18 +106,21 @@ internal fun LiveNoteField(
         }
 
         val l = layout ?: return@Box
-        val boxSize = with(density) { 22.dp.toPx() }
         transformation.checkboxes(value.text).forEachIndexed { index, (shown, line) ->
             if (shown >= l.layoutInput.text.length) return@forEachIndexed
             val row = l.getLineForOffset(shown)
+            // Bei kleiner Schrift auch ein kleinerer Kreis.
+            val box = if (line.style.size < LineStyle.NORMAL_SIZE) 18.dp else 22.dp
+            val boxSize = with(density) { box.toPx() }
             val y = topPadding + (l.getLineTop(row) + l.getLineBottom(row) - boxSize) / 2f
             key(index) {
                 RoundCheckbox(
                     checked = line.checked,
+                    size = box,
                     onCheckedChange = { onToggleCheckbox(line.rawStart) },
                     modifier = Modifier
                         .offset { IntOffset(0, y.roundToInt()) }
-                        .size(22.dp)
+                        .size(box)
                 )
             }
         }

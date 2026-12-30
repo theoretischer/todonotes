@@ -10,9 +10,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.sp
+import com.earendil.todonotes.data.richtext.LineStyle
 import com.earendil.todonotes.data.richtext.ListType
 import com.earendil.todonotes.data.richtext.NoteTextBody
 
@@ -66,7 +68,8 @@ internal data class PrefixLineInfo(
     /** Transformierter Präfix-String (z.B. `"☐ "`). */
     val transfPrefix: String,
     val type: ListType?,
-    val checked: Boolean
+    val checked: Boolean,
+    val style: LineStyle = LineStyle()
 )
 
 /**
@@ -103,12 +106,14 @@ internal object ListPrefixRenderer {
             val type = NoteTextBody.detectListType(line)
             val checked = type == ListType.CHECKBOX && NoteTextBody.isCheckboxChecked(line)
             val content = NoteTextBody.stripPrefix(line)
-            val rawPrefixLen = line.length - content.length
+            val listPrefixLen = line.length - content.length
+            // Das Größen-Zeichen wird wie ein Teil des Präfixes ausgeblendet.
+            val rawPrefixLen = listPrefixLen + LineStyle.markerLength(content)
             val transfPrefix = when (type) {
                 null -> ""
                 ListType.BULLET -> "• "
                 ListType.CHECKBOX -> CHECKBOX_GAP
-                ListType.ARROW -> line.substring(0, rawPrefixLen) // "→ " bleibt
+                ListType.ARROW -> line.substring(0, listPrefixLen) // "→ " bleibt
                 ListType.ORDERED -> {
                     seq += 1
                     "$seq. "
@@ -126,7 +131,8 @@ internal object ListPrefixRenderer {
                 transfPrefixLen = transfPrefix.length,
                 transfPrefix = transfPrefix,
                 type = type,
-                checked = checked
+                checked = checked,
+                style = LineStyle.of(content)
             )
             rawStart = rawNext
             transfStart += transfLen
@@ -163,9 +169,10 @@ internal object ListPrefixRenderer {
         val o = offset.coerceIn(0, totalTransfLen(lines))
         val line = lines.lastOrNull { o >= it.transfStart } ?: lines.first()
         val rel = (o - line.transfStart).coerceIn(0, line.transfLen)
-        // Checkbox: vor und hinter dem Platzhalter ist derselbe Ort, nämlich der
+        // Checkbox/Größen-Zeichen: alles davor ist derselbe Ort, nämlich der
         // Textanfang. So landet Tippen/Ziehen nie im unsichtbaren "[ ] ".
-        if (line.type == ListType.CHECKBOX && rel < line.transfPrefixLen) {
+        val hidden = line.type == ListType.CHECKBOX || line.style.marker.isNotEmpty()
+        if (hidden && rel < line.transfPrefixLen) {
             return line.rawStart + line.rawPrefixLen
         }
         return line.rawStart + (
@@ -189,6 +196,13 @@ internal class NoteBodyVisualTransformation(
 
     private val markdown = MarkdownVisualTransformation()
 
+    private companion object {
+        /** Klein, Normal, Groß, Sehr groß. */
+        val FONT_SIZES = listOf(13f, 16f, 20f, 26f)
+        /** Eng, Normal, Weit (Vielfaches der Schriftgröße). */
+        val LINE_HEIGHTS = listOf(1.2f, 1.5f, 2.1f)
+    }
+
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val lines = ListPrefixRenderer.analyze(raw)
@@ -202,8 +216,8 @@ internal class NoteBodyVisualTransformation(
         // erledigte Zeilen dimmen. Jede Zeile wird ein eigener Absatz; dafür
         // wird "\n" nur in der ANZEIGE zu einem unsichtbaren Zeichen gleicher
         // Länge (sonst entstünde pro Zeile eine Leerzeile).
-        val hasCheckbox = lines.any { it.type == ListType.CHECKBOX }
-        val shown = if (!hasCheckbox) md.text.text else
+        val asParagraphs = lines.any { it.type == ListType.CHECKBOX || it.style.marker.isNotEmpty() }
+        val shown = if (!asParagraphs) md.text.text else
             md.text.text.mapIndexed { i, c -> if (c == '\n' && i < md.text.length - 1) '\u200B' else c }
                 .joinToString("")
         val builder2 = AnnotatedString.Builder(shown)
@@ -215,11 +229,26 @@ internal class NoteBodyVisualTransformation(
             if (l.type == ListType.CHECKBOX) {
                 if (l.checked) builder2.addStyle(SpanStyle(color = dimColor), s, e)
             }
-            if (hasCheckbox) {
+            val fontSize = FONT_SIZES[l.style.size]
+            if (l.style.size != LineStyle.NORMAL_SIZE && e > s) {
+                builder2.addStyle(SpanStyle(fontSize = fontSize.sp), s, e)
+            }
+            if (asParagraphs) {
                 val end = if (index == lines.lastIndex) shown.length else e
                 if (end > paragraphStart) {
                     val indent = if (l.type == ListType.CHECKBOX) TextIndent(firstLine = 30.sp, restLine = 30.sp) else TextIndent.None
-                    builder2.addStyle(ParagraphStyle(textIndent = indent), paragraphStart, end)
+                    builder2.addStyle(
+                        ParagraphStyle(
+                            textIndent = indent,
+                            // Checkbox-Zeilen nie niedriger als der Kreis, sonst stoßen sie aneinander.
+                            lineHeight = maxOf(
+                                fontSize * LINE_HEIGHTS[l.style.spacing],
+                                if (l.type == ListType.CHECKBOX) 21f else 0f
+                            ).sp,
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+                        ),
+                        paragraphStart, end
+                    )
                 }
                 paragraphStart = end
             }
