@@ -21,3 +21,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "TodoNotesCMP"
 include(":composeApp")
+
+// Gemeinsamer Look mit hermes-assistant; liegt als eigenes Repo neben diesem.
+include(":style")
+project(":style").projectDir = file("../../compose-style")

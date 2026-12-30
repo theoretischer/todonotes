@@ -53,6 +53,7 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
         }
         commonMain.dependencies {
+            implementation(project(":style"))
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
