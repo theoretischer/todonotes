@@ -193,6 +193,7 @@ private fun ColumnScope.Overview(
 private fun ColumnScope.ProfilePage(vm: AuthViewModel, profile: UserProfileResponse) {
     var displayName by remember(profile.userId) { mutableStateOf(profile.displayName) }
     var newPassword by remember { mutableStateOf("") }
+    var currentPassword by remember { mutableStateOf("") }
     val avatarBytes by vm.avatarBytes.collectAsState()
     val bitmap = rememberImageBitmap(avatarBytes)
     val pickImage = rememberImagePicker { bytes ->
@@ -212,10 +213,29 @@ private fun ColumnScope.ProfilePage(vm: AuthViewModel, profile: UserProfileRespo
     SoftCard {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SoftField(displayName, { displayName = it }, "", label = "Anzeigename")
-            PasswordField(newPassword, { newPassword = it }, "Neues Passwort (optional)")
-            PillButton("Speichern", accent = true, Modifier.fillMaxWidth(), enabled = displayName.isNotBlank()) {
-                vm.updateProfile(displayName.trim().ifBlank { null }, newPassword.takeIf { it.isNotBlank() })
-                newPassword = ""
+            PasswordField(newPassword, { newPassword = it }, "Neues Passwort (optional, mind. 10 Zeichen)")
+            val changing = newPassword.isNotBlank()
+            if (changing) {
+                PasswordField(currentPassword, { currentPassword = it }, "Bisheriges Passwort")
+                Text(
+                    "Alle anderen Geräte werden dabei abgemeldet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            PillButton(
+                "Speichern", accent = true, Modifier.fillMaxWidth(),
+                enabled = displayName.isNotBlank() &&
+                    (!changing || (newPassword.length >= 10 && currentPassword.isNotBlank()))
+            ) {
+                vm.updateProfile(
+                    displayName.trim().ifBlank { null },
+                    newPassword.takeIf { changing },
+                    currentPassword.takeIf { changing }
+                ) {
+                    newPassword = ""
+                    currentPassword = ""
+                }
             }
         }
     }
@@ -283,11 +303,11 @@ private fun CreateUserDialog(onClose: () -> Unit, onCreate: (String, String, Str
     ActionDialog(
         "Neuer Benutzer", "Erstellen", onClose,
         onYes = { onCreate(username, password, displayName, isAdmin) },
-        enabled = username.isNotBlank() && password.length >= 6
+        enabled = username.isNotBlank() && password.length >= 10
     ) {
         SoftField(username, { username = it }, "", label = "Benutzername")
         SoftField(displayName, { displayName = it }, "", label = "Anzeigename (optional)")
-        PasswordField(password, { password = it }, "Passwort (mindestens 6 Zeichen)")
+        PasswordField(password, { password = it }, "Passwort (mindestens 10 Zeichen)")
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Admin-Rechte", Modifier.weight(1f))
             SoftSwitch(isAdmin) { isAdmin = it }

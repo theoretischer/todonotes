@@ -67,7 +67,8 @@ data class UserProfileResponse(
 @Serializable
 data class UpdateProfileRequest(
     @SerialName("display_name") val displayName: String? = null,
-    val password: String? = null
+    val password: String? = null,
+    @SerialName("current_password") val currentPassword: String? = null
 )
 
 @Serializable

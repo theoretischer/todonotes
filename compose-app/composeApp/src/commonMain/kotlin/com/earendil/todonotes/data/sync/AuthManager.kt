@@ -97,9 +97,20 @@ class AuthManager(
         }
     }
 
-    /** Logout: token + userId + username löschen. */
-    fun logout() {
-        prefs.logout()
+    /** Logout: token + userId + username löschen.
+     *  [keepSyncState]: true bei erzwungener Abmeldung, damit noch nicht
+     *  hochgeladene Änderungen beim erneuten Login erhalten bleiben. */
+    fun logout(keepSyncState: Boolean = false) {
+        prefs.logout(keepSyncState)
+    }
+
+    /** Token auf dem Server ungültig machen (bestmöglich, offline egal). */
+    suspend fun revoke(serverUrl: String, token: String) {
+        try {
+            httpClient.post("$serverUrl/auth/logout") { bearerAuth(token) }
+        } catch (e: Throwable) {
+            println("AUTH[logout]: ${e::class.simpleName}: ${e.message}")
+        }
     }
 
     // --- M7d-3: Setup + Profil + Admin ---
@@ -137,24 +148,31 @@ class AuthManager(
     }
 
     /** Eigenes Profil bearbeiten (display_name und/oder passwort). */
-    suspend fun updateProfile(displayName: String? = null, password: String? = null): UserProfileResponse {
-        return httpClient.patch("${prefs.serverUrl}/auth/me") {
+    suspend fun updateProfile(
+        displayName: String? = null,
+        password: String? = null,
+        currentPassword: String? = null
+    ): UserProfileResponse {
+        val response = httpClient.patch("${prefs.serverUrl}/auth/me") {
             bearerAuth(prefs.token)
             contentType(ContentType.Application.Json)
-            setBody(UpdateProfileRequest(displayName, password))
-        }.body()
+            setBody(UpdateProfileRequest(displayName, password, currentPassword))
+        }
+        if (response.status.value !in 200..299) throw RuntimeException(extractErrorMessage(response))
+        return response.body()
     }
 
     /** Profilbild hochladen (Bytes als Base64-JSON). */
     @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     suspend fun uploadAvatar(bytes: ByteArray, ext: String): String {
         val base64 = kotlin.io.encoding.Base64.encode(bytes)
-        val response: AvatarUploadResponse = httpClient.post("${prefs.serverUrl}/auth/me/avatar") {
+        val response = httpClient.post("${prefs.serverUrl}/auth/me/avatar") {
             bearerAuth(prefs.token)
             contentType(ContentType.Application.Json)
             setBody(AvatarUploadRequest(base64, ext))
-        }.body()
-        return response.filename
+        }
+        if (response.status.value !in 200..299) throw RuntimeException(extractErrorMessage(response))
+        return response.body<AvatarUploadResponse>().filename
     }
 
     /** Avatar-URL für einen User (relativ zur serverUrl). */
@@ -239,8 +257,10 @@ class AuthManager(
         prefs.token = auth.token
         prefs.userId = auth.userId
         prefs.username = username
-        // lastSyncedAt reset → beim neuen Login full-sync vom Server
-        prefs.lastSyncedAt = 0L
+        // Anderer Benutzer → Sync-Stand verwerfen. Derselbe nach erzwungener
+        // Abmeldung behält ihn, sonst würde sein Upload als veraltet gelten.
+        if (prefs.lastUserId != auth.userId) prefs.lastSyncedAt = 0L
+        prefs.lastUserId = auth.userId
     }
 }
 

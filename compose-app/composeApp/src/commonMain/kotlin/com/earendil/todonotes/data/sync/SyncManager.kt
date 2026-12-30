@@ -102,6 +102,10 @@ class SyncManager(
     private val _syncState = MutableStateFlow(SyncState(lastSyncAt = prefs.lastSyncAt))
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
+    /** Der Server erkennt die Anmeldung nicht mehr (abgelaufen, Passwort
+     *  geändert, Benutzer gelöscht). */
+    var onUnauthorized: (() -> Unit)? = null
+
     /** Wird aufgerufen wenn lokale Daten geändert wurden (Repositories).
      *  Triggert einen debounced Auto-Sync (300ms). */
     fun markDirty() {
@@ -169,11 +173,18 @@ class SyncManager(
                 changes = changes,
                 notify = notify
             )
-            val response: SyncResponse = httpClient.post("${prefs.serverUrl}/sync") {
+            val usedToken = prefs.token
+            val httpResponse = httpClient.post("${prefs.serverUrl}/sync") {
                 contentType(ContentType.Application.Json)
-                bearerAuth(prefs.token)
+                bearerAuth(usedToken)
                 setBody(request)
-            }.body()
+            }
+            if (httpResponse.status.value == 401) {
+                // Nur wenn inzwischen niemand neu angemeldet hat.
+                if (prefs.token == usedToken) onUnauthorized?.invoke()
+                throw IllegalStateException("Anmeldung abgelaufen")
+            }
+            val response: SyncResponse = httpResponse.body()
             val tHttp = Clock.System.now().toEpochMilliseconds()
             // Wipe-Schutz: wenn der Server einen anderen wipeEpoch liefert als
             // gespeichert, wurde der Server gewisped (oder dieser Client hat

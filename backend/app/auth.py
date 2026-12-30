@@ -18,9 +18,14 @@ import bcrypt
 from fastapi import HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 
-from . import db
+from . import db, ratelimit
 
 _SYNC_TOKEN = os.environ.get("SYNC_TOKEN", "")
+
+# Gilt nur beim Setzen eines Passworts, bestehende Logins bleiben gültig.
+MIN_PASSWORD_LENGTH = 10
+# So lange darf ein Gerät unbenutzt sein, bevor seine Anmeldung verfällt.
+TOKEN_IDLE_MS = 90 * 24 * 60 * 60 * 1000
 
 
 # --- Password-Hashing (bcrypt) ---
@@ -38,6 +43,18 @@ def _verify_password(password: str, password_hash: str) -> bool:
         )
     except (ValueError, TypeError):
         return False
+
+
+# Für unbekannte Benutzernamen, damit die Antwortzeit nichts verrät.
+_DUMMY_HASH = _hash_password(secrets.token_urlsafe(16))
+
+
+def _require_password_length(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Passwort muss mindestens {MIN_PASSWORD_LENGTH} Zeichen lang sein",
+        )
 
 
 # --- Token-Erzeugung ---
@@ -71,10 +88,12 @@ def register_user(username: str, password: str) -> tuple[str, str]:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="username und password dürfen nicht leer sein",
         )
-    if len(password) < 6:
+    _require_password_length(password)
+    status_now = setup_status()
+    if not status_now["open_registration"] and status_now["admin_exists"]:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Passwort muss mindestens 6 Zeichen lang sein",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registrierung ist deaktiviert",
         )
     now = int(time.time() * 1000)
     user_id = secrets.token_urlsafe(16)
@@ -105,33 +124,31 @@ def register_user(username: str, password: str) -> tuple[str, str]:
     return user_id, token
 
 
-def login_user(username: str, password: str) -> tuple[str, str]:
+def login_user(username: str, password: str, ip: str) -> tuple[str, str]:
     """Login mit username/password → (user_id, token).
 
-    Wirft 401 bei falschen Credentials.
+    Wirft 401 bei falschen Credentials, 429 bei zu vielen Fehlversuchen.
     Legacy-User kann sich nicht einloggen (password_hash = !LEGACY_NO_LOGIN).
     """
+    name = username.strip().lower()[:100]
+    pair, by_ip, by_name = f"login:{ip}:{name}", f"login-ip:{ip}", f"login-name:{name}"
+    mark = ratelimit.reserve((pair, 5, 900), (by_ip, 20, 900), (by_name, 100, 3600))
     with db.db() as conn:
-        cur = conn.execute(
+        row = conn.execute(
             "SELECT id, password_hash, is_legacy FROM users WHERE username = ?",
             (username,),
+        ).fetchone()
+    # bcrypt außerhalb des DB-Locks, sonst bremst jeder Versuch alle anderen.
+    usable = row is not None and not row["is_legacy"]
+    correct = _verify_password(password, row["password_hash"] if usable else _DUMMY_HASH)
+    if not usable or not correct:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="falscher username oder passwort",
         )
-        row = cur.fetchone()
-        if row is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="falscher username oder passwort",
-            )
-        if row["is_legacy"]:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="legacy-user kann nicht einloggen — bitte migrate-legacy nutzen",
-            )
-        if not _verify_password(password, row["password_hash"]):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="falscher username oder passwort",
-            )
+    ratelimit.clear(pair)
+    ratelimit.release(mark, by_ip, by_name)
+    with db.db() as conn:
         token = _create_token(conn, row["id"])
     return row["id"], token
 
@@ -168,25 +185,33 @@ def migrate_legacy(username: str, password: str) -> tuple[str, str]:
 
 
 def resolve_token(token: str) -> str | None:
-    """Token → user_id (oder None wenn ungültig).
+    """Token → user_id (oder None wenn ungültig oder zu lange unbenutzt).
 
     Aktualisiert last_used_at. Prüft nicht das Static-Secret —
     das macht `verify_request_token` separat.
     """
     now = int(time.time() * 1000)
     with db.db() as conn:
-        cur = conn.execute(
-            "SELECT user_id FROM tokens WHERE token = ?",
+        row = conn.execute(
+            "SELECT user_id, created_at, last_used_at FROM tokens WHERE token = ?",
             (token,),
-        )
-        row = cur.fetchone()
+        ).fetchone()
         if row is None:
+            return None
+        if now - (row["last_used_at"] or row["created_at"]) > TOKEN_IDLE_MS:
+            conn.execute("DELETE FROM tokens WHERE token = ?", (token,))
             return None
         conn.execute(
             "UPDATE tokens SET last_used_at = ? WHERE token = ?",
             (now, token),
         )
         return row["user_id"]
+
+
+def revoke_token(token: str) -> None:
+    """Abmelden: dieses eine Token ungültig machen."""
+    with db.db() as conn:
+        conn.execute("DELETE FROM tokens WHERE token = ?", (token,))
 
 
 def verify_request_token(
@@ -252,10 +277,11 @@ def setup_admin(username: str, password: str, display_name: str = "") -> tuple[s
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="username und password dürfen nicht leer sein",
         )
-    if len(password) < 6:
+    _require_password_length(password)
+    if setup_status()["admin_exists"]:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Passwort muss mindestens 6 Zeichen lang sein",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Admin existiert bereits",
         )
     now = int(time.time() * 1000)
     user_id = secrets.token_urlsafe(16)
@@ -317,30 +343,43 @@ def get_user_profile(user_id: str) -> dict:
 
 def update_profile(
     user_id: str,
+    token: str,
     display_name: str | None = None,
     password: str | None = None,
+    current_password: str | None = None,
 ) -> None:
-    """Eigenes Profil bearbeiten: display_name und/oder passwort ändern."""
+    """Eigenes Profil bearbeiten: display_name und/oder passwort ändern.
+
+    Ein neues Passwort braucht das bisherige und meldet alle ANDEREN Geräte ab.
+    """
+    if display_name is not None and not display_name.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="display_name darf nicht leer sein",
+        )
+    password_hash = None
+    if password is not None:
+        _require_password_length(password)
+        if not verify_user_password(user_id, current_password or ""):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="bisheriges Passwort ist falsch",
+            )
+        password_hash = _hash_password(password)
     with db.db() as conn:
         if display_name is not None:
-            if not display_name.strip():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="display_name darf nicht leer sein",
-                )
             conn.execute(
                 "UPDATE users SET display_name = ? WHERE id = ?",
                 (display_name.strip(), user_id),
             )
-        if password is not None:
-            if len(password) < 6:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Passwort muss mindestens 6 Zeichen lang sein",
-                )
+        if password_hash is not None:
             conn.execute(
                 "UPDATE users SET password_hash = ? WHERE id = ?",
-                (_hash_password(password), user_id),
+                (password_hash, user_id),
+            )
+            conn.execute(
+                "DELETE FROM tokens WHERE user_id = ? AND token != ?",
+                (user_id, token),
             )
 
 
@@ -379,15 +418,19 @@ def require_admin(user_id: str) -> None:
 
 
 def verify_user_password(user_id: str, password: str) -> bool:
-    """Passwort eines Users verifizieren (für Löschen-Aktionen)."""
+    """Passwort eines Users verifizieren (Löschen, Passwortwechsel).
+    Wirft 429 bei zu vielen Fehlversuchen."""
+    key = f"confirm:{user_id}"
+    mark = ratelimit.reserve((key, 5, 900))
     with db.db() as conn:
         cur = conn.execute(
             "SELECT password_hash FROM users WHERE id = ?", (user_id,)
         )
         row = cur.fetchone()
-    if row is None:
+    if row is None or not _verify_password(password, row["password_hash"]):
         return False
-    return _verify_password(password, row["password_hash"])
+    ratelimit.release(mark, key)
+    return True
 
 
 def admin_list_users() -> list[dict]:
@@ -419,11 +462,7 @@ def admin_create_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="username und password dürfen nicht leer sein",
         )
-    if len(password) < 6:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Passwort muss mindestens 6 Zeichen lang sein",
-        )
+    _require_password_length(password)
     now = int(time.time() * 1000)
     user_id = secrets.token_urlsafe(16)
     with db.db() as conn:

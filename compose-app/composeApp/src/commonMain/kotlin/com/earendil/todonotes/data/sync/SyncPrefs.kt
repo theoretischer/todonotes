@@ -92,13 +92,18 @@ class SyncPrefs(private val settings: Settings = Settings()) {
     val isLoggedIn: Boolean
         get() = username.isNotBlank() && token.isNotBlank()
 
-    /** Logout: Token + userId + username löschen. Server-URL + Sync-State bleiben. */
-    fun logout() {
+    /** Zuletzt angemeldeter Benutzer (bleibt über die Abmeldung hinaus). */
+    var lastUserId: String
+        get() = settings.getStringOrNull("last_user_id") ?: ""
+        set(value) = settings.putString("last_user_id", value)
+
+    /** Logout: Token + userId + username löschen. Server-URL bleibt. */
+    fun logout(keepSyncState: Boolean = false) {
         settings.remove(KEY_TOKEN)
         settings.remove(KEY_USER_ID)
         settings.remove(KEY_USERNAME)
         // lastSyncedAt zurücksetzen → beim nächsten Login full-sync
-        settings.remove(KEY_LAST_SYNC)
+        if (!keepSyncState) settings.remove(KEY_LAST_SYNC)
     }
 
     private fun normalizeUrl(url: String): String {

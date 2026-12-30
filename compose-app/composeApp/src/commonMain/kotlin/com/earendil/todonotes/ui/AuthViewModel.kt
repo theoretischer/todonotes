@@ -66,6 +66,17 @@ class AuthViewModel(
     private val _avatarBytes = MutableStateFlow<ByteArray?>(null)
     val avatarBytes: StateFlow<ByteArray?> = _avatarBytes.asStateFlow()
 
+    init {
+        syncManager.onUnauthorized = {
+            vmScope.launch {
+                if (_state.value == AuthUiState.Authenticated) {
+                    endSession(keepSyncState = true)
+                    _error.value = "Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."
+                }
+            }
+        }
+    }
+
     /** Beim Start prüfen: Token + Setup-Status.
      *  Wenn keine serverUrl: NeedsServerUrl (außer Web hat defaultServerUrl).
      *
@@ -231,11 +242,17 @@ class AuthViewModel(
         }
     }
 
-    fun updateProfile(displayName: String? = null, password: String? = null) {
+    fun updateProfile(
+        displayName: String? = null,
+        password: String? = null,
+        currentPassword: String? = null,
+        onSuccess: () -> Unit = {}
+    ) {
         _error.value = null
         vmScope.launch {
             try {
-                _profile.value = authManager.updateProfile(displayName, password)
+                _profile.value = authManager.updateProfile(displayName, password, currentPassword)
+                onSuccess()
             } catch (e: Throwable) {
                 _error.value = e.message
             }
@@ -263,7 +280,14 @@ class AuthViewModel(
     // --- Logout ---
 
     fun logout() {
-        authManager.logout()
+        val serverUrl = prefs.serverUrl
+        val token = prefs.token
+        vmScope.launch { authManager.revoke(serverUrl, token) }
+        endSession(keepSyncState = false)
+    }
+
+    private fun endSession(keepSyncState: Boolean) {
+        authManager.logout(keepSyncState)
         _profile.value = null
         _avatarBytes.value = null
         _adminUsers.value = emptyList()

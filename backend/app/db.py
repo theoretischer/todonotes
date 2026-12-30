@@ -287,6 +287,15 @@ def get_setting(conn: sqlite3.Connection, key: str, default: str = "") -> str:
     return row["value"] if row is not None else default
 
 
+def get_wipe_epoch(conn: sqlite3.Connection, user_id: str) -> int:
+    """Stand der letzten Löschung, die diesen User betrifft: entweder alles
+    (Factory-Reset, "wipe_epoch") oder nur seine Daten."""
+    return max(
+        int(get_setting(conn, "wipe_epoch", "0")),
+        int(get_setting(conn, f"wipe_epoch:{user_id}", "0")),
+    )
+
+
 def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
     """Schreibt einen app_settings-Wert (upsert)."""
     conn.execute(

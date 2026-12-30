@@ -223,7 +223,7 @@ private fun SetupForm(vm: AuthViewModel, error: String?) {
             onValueChange = { password = it },
             colors = filledTextFieldColors(),
             shape = RoundedCornerShape(16.dp),
-            label = { Text("Passwort") },
+            label = { Text("Passwort (mindestens 10 Zeichen)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None
@@ -242,7 +242,7 @@ private fun SetupForm(vm: AuthViewModel, error: String?) {
         Button(
             onClick = { vm.setupAdmin(username, password, displayName) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = username.isNotBlank() && password.length >= 6
+            enabled = username.isNotBlank() && password.length >= 10
         ) {
             Text("Admin erstellen")
         }
@@ -312,7 +312,7 @@ private fun LoginForm(vm: AuthViewModel, state: AuthUiState.NeedsLogin, error: S
                 else vm.login(username, password)
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = username.isNotBlank() && password.length >= 6
+            enabled = username.isNotBlank() && password.length >= (if (showRegister) 10 else 6)
         ) {
             Text(if (showRegister) "Registrieren" else "Anmelden")
         }

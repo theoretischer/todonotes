@@ -77,7 +77,7 @@ def sync(
     die aktuellen Server-Daten).
     """
     with db.db() as conn:
-        wipe_epoch = int(db.get_setting(conn, "wipe_epoch", "0"))
+        wipe_epoch = db.get_wipe_epoch(conn, user_id)
     if wipe_epoch > last_synced_at:
         applied = 0
     else:

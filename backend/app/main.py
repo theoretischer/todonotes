@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, db, sync
+from . import auth, avatars, db, ratelimit, sync
 from .models import (
     AdminCreateUserRequest,
     AdminUserResponse,
@@ -118,23 +118,29 @@ def linkmeta_endpoint(
 
 # --- Auth-Endpunkte ---
 
+def _limit_signup(request: Request) -> None:
+    ratelimit.reserve((f"signup:{ratelimit.client_ip(request)}", 10, 3600))
+
+
 @app.post("/auth/register", response_model=AuthResponse)
-def register(req: RegisterRequest) -> AuthResponse:
+def register(req: RegisterRequest, request: Request) -> AuthResponse:
     """Account erstellen → Token."""
+    _limit_signup(request)
     user_id, token = auth.register_user(req.username, req.password)
     return AuthResponse(user_id=user_id, token=token)
 
 
 @app.post("/auth/login", response_model=AuthResponse)
-def login(req: LoginRequest) -> AuthResponse:
+def login(req: LoginRequest, request: Request) -> AuthResponse:
     """Login → Token."""
-    user_id, token = auth.login_user(req.username, req.password)
+    user_id, token = auth.login_user(req.username, req.password, ratelimit.client_ip(request))
     return AuthResponse(user_id=user_id, token=token)
 
 
 @app.post("/auth/migrate-legacy", response_model=AuthResponse)
-def migrate_legacy(req: MigrateLegacyRequest) -> AuthResponse:
+def migrate_legacy(req: MigrateLegacyRequest, request: Request) -> AuthResponse:
     """Account erstellen + alle Legacy-Daten auf ihn übertragen → Token."""
+    _limit_signup(request)
     user_id, token = auth.migrate_legacy(req.username, req.password)
     return AuthResponse(user_id=user_id, token=token)
 
@@ -166,11 +172,24 @@ def get_me(user_id: str = Depends(verify_token)) -> UserProfileResponse:
 def update_me(
     req: UpdateProfileRequest,
     user_id: str = Depends(verify_token),
+    creds: HTTPAuthorizationCredentials = Depends(security),
 ) -> UserProfileResponse:
     """Eigenes Profil bearbeiten (display_name, password)."""
-    auth.update_profile(user_id, req.display_name, req.password)
+    auth.update_profile(
+        user_id, creds.credentials, req.display_name, req.password, req.current_password
+    )
     p = auth.get_user_profile(user_id)
     return UserProfileResponse(**p)
+
+
+@app.post("/auth/logout")
+def logout(
+    user_id: str = Depends(verify_token),
+    creds: HTTPAuthorizationCredentials = Depends(security),
+) -> dict:
+    """Dieses Gerät abmelden (Token wird ungültig)."""
+    auth.revoke_token(creds.credentials)
+    return {"ok": True}
 
 
 @app.post("/auth/me/avatar")
@@ -178,17 +197,8 @@ def upload_avatar(
     req: dict,
     user_id: str = Depends(verify_token),
 ) -> dict:
-    """Profilbild hochladen (Base64-JSON)."""
-    import base64
-    avatars_dir = Path(os.environ.get("DATA_DIR", "data")) / "avatars"
-    avatars_dir.mkdir(parents=True, exist_ok=True)
-    ext = req.get("ext", ".png")
-    if not ext.startswith("."):
-        ext = "." + ext
-    filename = f"{user_id}{ext}"
-    filepath = avatars_dir / filename
-    content = base64.b64decode(req["data"])
-    filepath.write_bytes(content)
+    """Profilbild hochladen (Base64-JSON). Nur echte Bilder."""
+    filename = avatars.save(user_id, req.get("data"))
     auth.set_profile_picture(user_id, filename)
     return {"filename": filename}
 
@@ -196,14 +206,7 @@ def upload_avatar(
 @app.get("/avatars/{user_id}")
 def get_avatar(user_id: str):
     """Profilbild eines Users ausliefern."""
-    filename = auth.get_profile_picture_filename(user_id)
-    if filename is None:
-        raise HTTPException(status_code=404, detail="kein profilbild")
-    avatars_dir = Path(os.environ.get("DATA_DIR", "data")) / "avatars"
-    filepath = avatars_dir / filename
-    if not filepath.exists():
-        raise HTTPException(status_code=404, detail="profilbild nicht gefunden")
-    return FileResponse(filepath)
+    return avatars.response(auth.get_profile_picture_filename(user_id))
 
 
 @app.get("/admin/users", response_model=list[AdminUserResponse])
@@ -279,7 +282,7 @@ def wipe_my_data(
         conn.execute("DELETE FROM habits WHERE userId = ?", (user_id,))
         conn.execute("DELETE FROM todos WHERE userId = ?", (user_id,))
         # wipe_epoch setzen → andere Geräte dieses Users leeren lokal.
-        db.set_setting(conn, "wipe_epoch", str(int(time.time() * 1000)))
+        db.set_setting(conn, f"wipe_epoch:{user_id}", str(int(time.time() * 1000)))
     return {"ok": True}
 
 
@@ -340,7 +343,7 @@ def sync_endpoint(
     # wipe_epoch auslesen → an Client weitergeben, damit dieser seine
     # lokale DB leeren kann wenn sie veraltet ist.
     with db.db() as conn:
-        wipe_epoch = int(db.get_setting(conn, "wipe_epoch", "0"))
+        wipe_epoch = db.get_wipe_epoch(conn, user_id)
     # Andere verbundene Clients nur benachrichtigen wenn tatsächlich
     # Rows geändert wurden (applied_count > 0) UND der Client gepusht hat
     # (notify=true). Verhindert Ping-Pong UND unnötige Pulls bei

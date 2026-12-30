@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.earendil.todonotes.ui.AuthUiState
 import com.earendil.todonotes.ui.AuthViewModel
 import com.earendil.todonotes.ui.ChatViewModel
 import com.earendil.todonotes.ui.HabitViewModel
@@ -124,6 +125,15 @@ fun TodoNotesApp(
             container.syncPrefs.serverUrl = getPlatform().defaultServerUrl
         }
         authVm.checkAuth()
+    }
+
+    // Anmeldung vom Server nicht mehr anerkannt → zurück zum Login.
+    val authState by authVm.state.collectAsState()
+    LaunchedEffect(authState) {
+        if (isAuthenticated && authState != AuthUiState.Authenticated) {
+            container.sseClient.stop()
+            isAuthenticated = false
+        }
     }
 
     if (!isAuthenticated) {

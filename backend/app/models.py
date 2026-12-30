@@ -190,6 +190,7 @@ class UserProfileResponse(BaseModel):
 
 
 class UpdateProfileRequest(BaseModel):
+    current_password: str | None = None
     display_name: str | None = None
     password: str | None = None
 
