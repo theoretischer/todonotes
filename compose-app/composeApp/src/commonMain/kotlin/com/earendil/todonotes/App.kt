@@ -1,5 +1,7 @@
 package com.earendil.todonotes
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import dev.theoretischer.style.BlurBehindDialogs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,14 +39,17 @@ fun App(container: AppContainer) {
     TodoNotesTheme(darkTheme = dark) {
         // Wie in hermes-assistant: Solange ein Fenster offen ist, verschwimmt alles dahinter.
         BlurBehindDialogs {
-            TodoNotesApp(
-                container = container,
-                themePref = themePref,
-                onThemePrefChange = {
-                    container.syncPrefs.themePref = it
-                    themePref = it
-                }
-            )
+            // Surface setzt die Schriftfarbe: sonst steht Text im dunklen Design schwarz auf schwarz.
+            Surface(color = MaterialTheme.colorScheme.background) {
+                TodoNotesApp(
+                    container = container,
+                    themePref = themePref,
+                    onThemePrefChange = {
+                        container.syncPrefs.themePref = it
+                        themePref = it
+                    }
+                )
+            }
         }
     }
 }
