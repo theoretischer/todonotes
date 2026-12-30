@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.settings
 
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -64,7 +65,6 @@ import dev.theoretischer.style.SoftCard
 import dev.theoretischer.style.SoftField
 import dev.theoretischer.style.SoftSwitch
 import dev.theoretischer.style.SwitchRow
-import dev.theoretischer.style.Symbols
 
 /** Die Unterseiten der Einstellungen. */
 private enum class SettingsPage(val title: String) {
@@ -105,7 +105,7 @@ fun SettingsScreen(
                     Modifier.widthIn(max = 800.dp).fillMaxSize()
                         .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 ) {
-                    PageHeader(shown?.title ?: "Einstellungen", Symbols.ArrowLeft, "Zurück", back)
+                    PageHeader(shown?.title ?: "Einstellungen", AppIcons.ArrowLeft, "Zurück", back)
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                             .padding(start = 14.dp, end = 14.dp, bottom = 24.dp),
@@ -151,7 +151,7 @@ private fun ColumnScope.Overview(
         }
     }
     if (profile?.isAdmin == true) SoftCard {
-        LinkRow("Benutzer", "Konten und Registrierung", Symbols.ShieldCheck) { onOpen(SettingsPage.USERS) }
+        LinkRow("Benutzer", "Konten und Registrierung", AppIcons.ShieldCheck) { onOpen(SettingsPage.USERS) }
     }
 
     SectionTitle("Darstellung", Modifier.padding(top = 8.dp))
@@ -161,6 +161,8 @@ private fun ColumnScope.Overview(
                 PillButton(label, accent = themePref == value, Modifier.weight(1f)) { onThemePrefChange(value) }
             }
         }
+        CardDivider()
+        SwitchRow("Alte Symbole", "Die früheren Symbole statt der neuen", checked = AppIcons.classic) { AppIcons.classic = it }
     }
     Footnote("Gilt nur auf diesem Gerät.")
 
@@ -168,22 +170,22 @@ private fun ColumnScope.Overview(
     SoftCard {
         CardRow(
             "Synchronisieren", "Änderungen jetzt abgleichen",
-            leading = { Icon(Symbols.RefreshCw, null) },
+            leading = { Icon(AppIcons.RefreshCw, null) },
             onClick = { vm.triggerSync() }
         )
         CardDivider()
         CardRow(
             "Link-Vorschauen leeren",
             if (cacheCleared) "Geleert, wird neu geholt" else "Titel und Bilder verwerfen und neu holen",
-            leading = { Icon(Symbols.Link, null) },
+            leading = { Icon(AppIcons.Link, null) },
             onClick = { onClearLinkCache(); cacheCleared = true }
         )
         CardDivider()
-        LinkRow("Daten löschen", "Unwiderruflich", Symbols.Trash) { onOpen(SettingsPage.DATA) }
+        LinkRow("Daten löschen", "Unwiderruflich", AppIcons.Trash) { onOpen(SettingsPage.DATA) }
     }
 
     SoftCard {
-        CardRow("Abmelden", leading = { Icon(Symbols.LogOut, null) }, onClick = onLogout)
+        CardRow("Abmelden", leading = { Icon(AppIcons.LogOut, null) }, onClick = onLogout)
     }
 }
 
@@ -205,7 +207,7 @@ private fun ColumnScope.ProfilePage(vm: AuthViewModel, profile: UserProfileRespo
             "Profilbild ändern",
             leading = { AvatarImage(bitmap = bitmap, displayName = profile.displayName.ifBlank { profile.username }, sizeDp = 56) },
             onClick = { pickImage() }
-        ) { Icon(Symbols.Upload, null) }
+        ) { Icon(AppIcons.Upload, null) }
     }
     SoftCard {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -260,7 +262,7 @@ private fun UserRow(vm: AuthViewModel, user: AdminUserResponse, isSelf: Boolean)
         "@${user.username}" + (if (user.isAdmin) " · Admin" else "") + (if (isSelf) " · du" else ""),
         leading = { AvatarImage(bitmap = bitmap, displayName = name, sizeDp = 40) }
     ) {
-        if (!isSelf) IconTap(Symbols.Trash, "Löschen", tint = MaterialTheme.colorScheme.error, size = 44.dp) { deleting = true }
+        if (!isSelf) IconTap(AppIcons.Trash, "Löschen", tint = MaterialTheme.colorScheme.error, size = 44.dp) { deleting = true }
     }
 
     if (deleting) ConfirmDialog(
@@ -334,7 +336,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
 }
 
 @Composable
-private fun Chevron() = Icon(Symbols.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Chevron() = Icon(AppIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun ErrorCard(text: String) = SoftCard {

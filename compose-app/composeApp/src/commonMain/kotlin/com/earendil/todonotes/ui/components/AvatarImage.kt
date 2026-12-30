@@ -1,6 +1,5 @@
 package com.earendil.todonotes.ui.components
 
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -61,7 +60,7 @@ fun AvatarImage(
                 )
             } else {
                 Icon(
-                    Symbols.User,
+                    AppIcons.User,
                     contentDescription = "Avatar",
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size((sizeDp * 0.6f).dp)

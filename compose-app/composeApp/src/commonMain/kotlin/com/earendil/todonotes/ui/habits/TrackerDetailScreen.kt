@@ -1,8 +1,8 @@
 package com.earendil.todonotes.ui.habits
 
+import com.earendil.todonotes.ui.components.AppIcons
 import dev.theoretischer.style.SoftField
 import dev.theoretischer.style.ActionDialog
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,13 +83,13 @@ fun TrackerDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
+                        Icon(AppIcons.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 // Zahnrad in der Ecke → bearbeiten
                 actions = {
                     IconButton(onClick = { showEdit = true }) {
-                        Icon(Symbols.Settings, contentDescription = "Bearbeiten")
+                        Icon(AppIcons.Settings, contentDescription = "Bearbeiten")
                     }
                 },
                 // M15b (Breitbild): TopBar in SEITEN-Hintergrundfarbe — kein
@@ -223,7 +223,7 @@ private fun HabitPeriodSection(
         )
         Spacer(Modifier.weight(1f))
         FilledIconButton(onClick = { onLogHabit(habit.id) }) {
-            Icon(Symbols.Plus, contentDescription = "+1")
+            Icon(AppIcons.Plus, contentDescription = "+1")
         }
     }
     Text(
@@ -533,14 +533,14 @@ private fun SatisfactionSection(
             onClick = { onRatingChange(habit.id, -1) },
             enabled = rating > 0
         ) {
-            Icon(Symbols.Minus, contentDescription = "Weniger")
+            Icon(AppIcons.Minus, contentDescription = "Weniger")
         }
         Spacer(Modifier.width(8.dp))
         FilledIconButton(
             onClick = { onRatingChange(habit.id, +1) },
             enabled = rating < 10
         ) {
-            Icon(Symbols.Plus, contentDescription = "Mehr")
+            Icon(AppIcons.Plus, contentDescription = "Mehr")
         }
     }
 
@@ -599,7 +599,7 @@ private fun SatisfactionSection(
                         color = changeColor
                     )
                     Icon(
-                        Symbols.ArrowRight,
+                        AppIcons.ArrowRight,
                         contentDescription = "zu",
                         tint = changeColor,
                         modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)

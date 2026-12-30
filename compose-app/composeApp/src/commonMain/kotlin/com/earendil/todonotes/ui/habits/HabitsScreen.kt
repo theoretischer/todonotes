@@ -1,7 +1,7 @@
 package com.earendil.todonotes.ui.habits
 
+import com.earendil.todonotes.ui.components.AppIcons
 import dev.theoretischer.style.ConfirmDialog
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
@@ -190,7 +190,7 @@ fun HabitsScreen(
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         ) {
-            Icon(Symbols.Plus, contentDescription = "Neu")
+            Icon(AppIcons.Plus, contentDescription = "Neu")
         }
     }
 
@@ -209,7 +209,7 @@ fun HabitsScreen(
                 modifier = Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp)
             )
             NewHabitMenuItem(
-                icon = { Icon(Symbols.Repeat, contentDescription = null) },
+                icon = { Icon(AppIcons.Repeat, contentDescription = null) },
                 text = "Neue Gewohnheit",
                 subtitle = "n-mal pro Zeitraum tracken",
                 onClick = {
@@ -219,7 +219,7 @@ fun HabitsScreen(
                 }
             )
             NewHabitMenuItem(
-                icon = { Icon(Symbols.ChartLine, contentDescription = null) },
+                icon = { Icon(AppIcons.ChartLine, contentDescription = null) },
                 text = "Neues Zufriedenheits-Tracking",
                 subtitle = "0–10 Skala, Verlauf als Grafik",
                 onClick = {
@@ -343,7 +343,7 @@ private fun HabitCard(
                 // Menü (Bearbeiten/Periode abschließen)
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Symbols.More, contentDescription = "Optionen")
+                        Icon(AppIcons.More, contentDescription = "Optionen")
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
@@ -384,7 +384,7 @@ private fun HabitCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton(onClick = onLog) {
-                    Icon(Symbols.Plus, contentDescription = "+1")
+                    Icon(AppIcons.Plus, contentDescription = "+1")
                 }
             }
         }
@@ -446,14 +446,14 @@ private fun SatisfactionCard(
                     onClick = onRatingDown,
                     enabled = rating > 0
                 ) {
-                    Icon(Symbols.Minus, contentDescription = "Weniger")
+                    Icon(AppIcons.Minus, contentDescription = "Weniger")
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton(
                     onClick = onRatingUp,
                     enabled = rating < 10
                 ) {
-                    Icon(Symbols.Plus, contentDescription = "Mehr")
+                    Icon(AppIcons.Plus, contentDescription = "Mehr")
                 }
             }
         }

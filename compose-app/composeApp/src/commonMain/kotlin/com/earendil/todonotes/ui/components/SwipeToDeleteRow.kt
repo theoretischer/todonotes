@@ -2,7 +2,6 @@
 
 package com.earendil.todonotes.ui.components
 
-import dev.theoretischer.style.Symbols
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -86,7 +85,7 @@ fun SwipeToDeleteRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Symbols.Trash,
+                    AppIcons.Trash,
                     contentDescription = "Löschen",
                     tint = MaterialTheme.colorScheme.onErrorContainer
                 )

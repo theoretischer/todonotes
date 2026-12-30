@@ -1,6 +1,6 @@
 package com.earendil.todonotes
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -839,7 +839,7 @@ private fun SidebarHead(
                 .offset(x = headButtonX)
         ) {
             Icon(
-                Symbols.PanelLeft,
+                AppIcons.PanelLeft,
                 contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren"
             )
         }
@@ -988,11 +988,25 @@ private data class EditorTarget(
     val initialBody: String? = null
 )
 
-private enum class Tab(val label: String, val selected: ImageVector, val unselected: ImageVector) {
-    Todos("Aufgaben", Symbols.CircleCheck, Symbols.CircleCheck),
-    Habits("Gewohnheiten", Symbols.Repeat, Symbols.Repeat),
-    Notes("Notizen", Symbols.SquarePen, Symbols.SquarePen),
-    History("Verlauf", Symbols.History, Symbols.History)
+private enum class Tab(val label: String) {
+    Todos("Aufgaben"),
+    Habits("Gewohnheiten"),
+    Notes("Notizen"),
+    History("Verlauf");
+
+    // Als Getter, damit der Wechsel zwischen alten und neuen Symbolen sofort greift.
+    val selected: ImageVector get() = when (this) {
+        Todos -> AppIcons.CircleCheck
+        Habits -> AppIcons.Repeat
+        Notes -> AppIcons.SquarePen
+        History -> AppIcons.History
+    }
+    val unselected: ImageVector get() = when (this) {
+        Todos -> AppIcons.CheckCircleOutline
+        Habits -> AppIcons.RepeatOutline
+        Notes -> AppIcons.EditOutline
+        History -> AppIcons.HistoryOutline
+    }
 }
 
 @Composable

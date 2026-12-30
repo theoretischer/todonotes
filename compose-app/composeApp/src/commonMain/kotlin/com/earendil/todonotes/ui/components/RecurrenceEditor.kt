@@ -1,6 +1,5 @@
 package com.earendil.todonotes.ui.components
 
-import dev.theoretischer.style.Symbols
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -198,7 +197,7 @@ internal fun IntervalStepper(
             onClick = { onValueChange((value - 1).coerceAtLeast(range.first)) },
             modifier = Modifier.size(32.dp)
         ) {
-            Icon(Symbols.Minus, contentDescription = "Weniger", modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Minus, contentDescription = "Weniger", modifier = Modifier.size(18.dp))
         }
         Text(
             value.toString(),
@@ -212,7 +211,7 @@ internal fun IntervalStepper(
             onClick = { onValueChange((value + 1).coerceAtMost(range.last)) },
             modifier = Modifier.size(32.dp)
         ) {
-            Icon(Symbols.Plus, contentDescription = "Mehr", modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Plus, contentDescription = "Mehr", modifier = Modifier.size(18.dp))
         }
     }
 }

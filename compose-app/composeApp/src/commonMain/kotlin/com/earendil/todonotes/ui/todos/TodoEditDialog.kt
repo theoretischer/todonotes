@@ -1,9 +1,9 @@
 package com.earendil.todonotes.ui.todos
 
+import com.earendil.todonotes.ui.components.AppIcons
 import dev.theoretischer.style.SoftField
 import dev.theoretischer.style.PillButton
 import dev.theoretischer.style.ActionDialog
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
@@ -240,7 +240,7 @@ fun NotificationStyleDropdown(selected: Int, onSelect: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Symbols.Bell,
+            AppIcons.Bell,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

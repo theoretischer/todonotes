@@ -1,6 +1,6 @@
 package com.earendil.todonotes.ui.history
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,7 +137,7 @@ fun HistoryScreen(
                                                 color = changeColor
                                             )
                                             Icon(
-                                                Symbols.ArrowRight,
+                                                AppIcons.ArrowRight,
                                                 contentDescription = "zu",
                                                 tint = changeColor,
                                                 modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)
@@ -370,7 +370,7 @@ private fun WideHistoryRow(
                 Spacer(Modifier.size(4.dp))
                 IconButton(onClick = onReopen, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        Symbols.RefreshCw,
+                        AppIcons.Refresh,
                         contentDescription = "Wieder öffnen",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)

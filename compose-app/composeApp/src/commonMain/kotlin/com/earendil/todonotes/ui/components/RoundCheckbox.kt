@@ -1,6 +1,5 @@
 package com.earendil.todonotes.ui.components
 
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -40,7 +39,7 @@ fun RoundCheckbox(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = if (checked) Symbols.CircleCheck else Symbols.Circle,
+            imageVector = if (checked) AppIcons.CircleCheck else AppIcons.Circle,
             contentDescription = null,
             tint = if (checked) MaterialTheme.colorScheme.primary
                    else MaterialTheme.colorScheme.onSurfaceVariant,

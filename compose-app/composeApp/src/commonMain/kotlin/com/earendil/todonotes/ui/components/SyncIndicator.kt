@@ -1,6 +1,5 @@
 package com.earendil.todonotes.ui.components
 
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -49,22 +48,22 @@ fun SyncIndicator(
 
     val (icon, tint, label) = when {
         syncState.syncing -> Triple(
-            Symbols.RefreshCw,
+            AppIcons.RefreshCw,
             MaterialTheme.colorScheme.primary,
             "läuft…"
         )
         syncState.hasError -> Triple(
-            Symbols.CloudOff,
+            AppIcons.CloudOff,
             MaterialTheme.colorScheme.error,
             "Fehler"
         )
         syncState.pending -> Triple(
-            Symbols.Save,
+            AppIcons.Save,
             MaterialTheme.colorScheme.primary,
             "ausstehend"
         )
         syncState.lastSyncAt == 0L -> Triple(
-            Symbols.Save,
+            AppIcons.Save,
             MaterialTheme.colorScheme.onSurfaceVariant,
             "—"
         )
@@ -76,7 +75,7 @@ fun SyncIndicator(
                 else -> "vor ${secs / 3600}h"
             }
             Triple(
-                Symbols.Save,
+                AppIcons.Save,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 text
             )

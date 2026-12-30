@@ -5,10 +5,10 @@
 
 package com.earendil.todonotes.ui.chat
 
+import com.earendil.todonotes.ui.components.AppIcons
 import dev.theoretischer.style.PillButton
 import dev.theoretischer.style.SoftField
 import dev.theoretischer.style.SoftDialog
-import dev.theoretischer.style.Symbols
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -249,7 +249,7 @@ fun ChatScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
+                        Icon(AppIcons.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 actions = {
@@ -581,7 +581,7 @@ private fun QuotePreviewBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Symbols.Quote,
+            AppIcons.Quote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
@@ -605,7 +605,7 @@ private fun QuotePreviewBar(
         )
         IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
             Icon(
-                Symbols.Close,
+                AppIcons.Close,
                 contentDescription = "Zitat abbrechen",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -673,7 +673,7 @@ private fun ChatInputBar(
             enabled = text.text.isNotBlank()
         ) {
             Icon(
-                Symbols.ArrowUp,
+                AppIcons.ArrowUp,
                 contentDescription = "Senden",
                 tint = if (text.text.isNotBlank()) MaterialTheme.colorScheme.primary
                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)

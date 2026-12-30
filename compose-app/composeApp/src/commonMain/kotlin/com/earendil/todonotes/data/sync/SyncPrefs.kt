@@ -42,6 +42,11 @@ class SyncPrefs(private val settings: Settings = Settings()) {
         get() = settings.getStringOrNull(KEY_THEME_PREF) ?: THEME_SYSTEM
         set(value) = settings.putString(KEY_THEME_PREF, value)
 
+    /** Frühere Material-Symbole statt der neuen; client-lokal wie [themePref]. */
+    var classicIcons: Boolean
+        get() = settings.getBoolean("classic_icons", false)
+        set(value) = settings.putBoolean("classic_icons", value)
+
     var lastSyncedAt: Long
         get() = settings.getLongOrNull(KEY_LAST_SYNC) ?: 0L
         set(value) = settings.putLong(KEY_LAST_SYNC, value)

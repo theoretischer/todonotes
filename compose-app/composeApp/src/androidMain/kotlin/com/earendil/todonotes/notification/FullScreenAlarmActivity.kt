@@ -1,6 +1,6 @@
 package com.earendil.todonotes.notification
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -175,7 +175,7 @@ private fun FullScreenAlarmContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Symbols.AlarmClock,
+                            AppIcons.AlarmClock,
                             contentDescription = null,
                             tint = colors.primary,
                             modifier = Modifier.size(44.dp)
@@ -211,7 +211,7 @@ private fun FullScreenAlarmContent(
                         onClick = onDone,
                         modifier = Modifier.fillMaxWidth().height(64.dp)
                     ) {
-                        Icon(Symbols.Check, contentDescription = null)
+                        Icon(AppIcons.Check, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Erledigt", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -219,7 +219,7 @@ private fun FullScreenAlarmContent(
                         onClick = onSnooze,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Symbols.Close, contentDescription = null)
+                        Icon(AppIcons.Close, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Schließen", fontSize = 16.sp)
                     }

@@ -2,7 +2,7 @@
 
 package com.earendil.todonotes.ui.auth
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,7 +109,7 @@ private fun LogoHeader(title: String, subtitle: String? = null) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                Symbols.Lock,
+                AppIcons.Lock,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )

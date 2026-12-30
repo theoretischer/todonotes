@@ -2,8 +2,8 @@
 
 package com.earendil.todonotes.ui.notes
 
+import com.earendil.todonotes.ui.components.AppIcons
 import dev.theoretischer.style.NameDialog
-import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.draw.clip
@@ -125,7 +125,7 @@ fun NotesScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    Symbols.BookOpen,
+                                    AppIcons.BookOpen,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -234,7 +234,7 @@ fun NotesScreen(
                 .padding(16.dp)
                 .zIndex(20f)
         ) {
-            Icon(Symbols.Plus, contentDescription = "Neu")
+            Icon(AppIcons.Plus, contentDescription = "Neu")
         }
     }
 
@@ -252,7 +252,7 @@ fun NotesScreen(
                 modifier = Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp)
             )
             NewMenuItem(
-                icon = { Icon(Symbols.FilePlus, contentDescription = null) },
+                icon = { Icon(AppIcons.FilePlus, contentDescription = null) },
                 text = "Neue Notiz",
                 onClick = {
                     showNewMenu = false
@@ -260,7 +260,7 @@ fun NotesScreen(
                 }
             )
             NewMenuItem(
-                icon = { Icon(Symbols.MessageSquare, contentDescription = null) },
+                icon = { Icon(AppIcons.MessageSquare, contentDescription = null) },
                 text = "Neuer Chat",
                 onClick = {
                     showNewMenu = false
@@ -268,7 +268,7 @@ fun NotesScreen(
                 }
             )
             NewMenuItem(
-                icon = { Icon(Symbols.FolderPlus, contentDescription = null) },
+                icon = { Icon(AppIcons.FolderPlus, contentDescription = null) },
                 text = "Neuer Ordner",
                 onClick = {
                     showNewMenu = false
@@ -418,7 +418,7 @@ private fun FolderRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Symbols.Folder,
+                AppIcons.Folder,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(28.dp)
@@ -435,7 +435,7 @@ private fun FolderRow(
             // ⋮-Menü
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Symbols.More, contentDescription = "Optionen")
+                    Icon(AppIcons.More, contentDescription = "Optionen")
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -470,7 +470,7 @@ private fun NoteRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                if (note.type == NoteType.CHAT) Symbols.MessageSquare else Symbols.FileText,
+                if (note.type == NoteType.CHAT) AppIcons.MessageSquare else AppIcons.FileText,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
@@ -507,7 +507,7 @@ private fun EmptyNotesHint(modifier: Modifier = Modifier) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Symbols.FileText,
+                AppIcons.FileText,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(48.dp)
@@ -569,7 +569,7 @@ private fun MoveFolderSheet(
         )
         if (currentParentId != null) {
             MoveTargetRow(
-                icon = { Icon(Symbols.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                icon = { Icon(AppIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 name = "Hauptebene",
                 onClick = { onMove(null) }
             )
@@ -587,7 +587,7 @@ private fun MoveFolderSheet(
         } else {
             candidates.forEach { target ->
                 MoveTargetRow(
-                    icon = { Icon(Symbols.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    icon = { Icon(AppIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     name = target.name,
                     onClick = { onMove(target.id) }
                 )

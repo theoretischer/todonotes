@@ -1,6 +1,6 @@
 package com.earendil.todonotes.ui.todos
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -382,7 +382,7 @@ private fun TodoRow(
                 if (!completing) completing = true
             }) {
                 Icon(
-                    if (completing) Symbols.CircleCheck else Symbols.Circle,
+                    if (completing) AppIcons.CircleCheck else AppIcons.Circle,
                     contentDescription = "Erledigt",
                     // M14: kleinerer, dünnerer Kreis im gedämpften Grau —
                     // der Text steht im Vordergrund, nicht der Kreis.
@@ -450,7 +450,7 @@ private fun TodoRow(
                 // auf dem Web-Client ein LEERES KÄSTCHEN (Toffu — Skia-Font
                 // hat das Glyph nicht). Vektor-Icon statt Text-Zeichen:
                 Icon(
-                    Symbols.RefreshCw,
+                    AppIcons.Autorenew,
                     contentDescription = "Wiederholt sich",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 8.dp).size(18.dp)

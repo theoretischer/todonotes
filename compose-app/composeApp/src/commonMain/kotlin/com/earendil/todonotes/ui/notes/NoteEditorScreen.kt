@@ -4,7 +4,7 @@
 
 package com.earendil.todonotes.ui.notes
 
-import dev.theoretischer.style.Symbols
+import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,25 +104,25 @@ private fun CompactFormatBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBold, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.Bold, contentDescription = "Fett")
+                Icon(AppIcons.Bold, contentDescription = "Fett")
             }
             IconButton(onClick = onItalic, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.Italic, contentDescription = "Kursiv")
+                Icon(AppIcons.Italic, contentDescription = "Kursiv")
             }
             IconButton(onClick = onUnderline, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.Underline, contentDescription = "Unterstrichen")
+                Icon(AppIcons.Underline, contentDescription = "Unterstrichen")
             }
             IconButton(onClick = onBullet, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.List, contentDescription = "Aufzählung")
+                Icon(AppIcons.List, contentDescription = "Aufzählung")
             }
             IconButton(onClick = onOrdered, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.ListOrdered, contentDescription = "Nummerierung")
+                Icon(AppIcons.ListOrdered, contentDescription = "Nummerierung")
             }
             IconButton(onClick = onCheckbox, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.Circle, contentDescription = "Checkbox")
+                Icon(AppIcons.Circle, contentDescription = "Checkbox")
             }
             IconButton(onClick = onArrow, modifier = Modifier.size(32.dp)) {
-                Icon(Symbols.Quote, contentDescription = "Pfeil-Liste")
+                Icon(AppIcons.Quote, contentDescription = "Pfeil-Liste")
             }
         }
     }
@@ -498,7 +498,7 @@ fun NoteEditorScreen(
                         vm.flushNow()
                         onBack()
                     }) {
-                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
+                        Icon(AppIcons.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 actions = {
@@ -509,7 +509,7 @@ fun NoteEditorScreen(
                             editing = false
                             vm.flushNow()
                         }) {
-                            Icon(Symbols.Check, contentDescription = "Fertig")
+                            Icon(AppIcons.Check, contentDescription = "Fertig")
                         }
                     }
                     com.earendil.todonotes.ui.components.SyncIndicator(
