@@ -4,6 +4,7 @@
 
 package com.earendil.todonotes.ui.notes
 
+import androidx.compose.ui.focus.focusProperties
 import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -515,9 +516,11 @@ fun NoteEditorScreen(
             // zu formatieren — die Checkbox togglet direkt).
             if (editing) {
                 CompactFormatBar(
-                    modifier = Modifier.windowInsetsPadding(
-                        WindowInsets.ime.union(WindowInsets.navigationBars)
-                    ),
+                    // Knöpfe dürfen dem Textfeld nicht den Fokus wegnehmen: mit
+                    // der Maus (Web/PC) verschwände sonst die Leiste beim Klick.
+                    modifier = Modifier
+                        .focusProperties { canFocus = false }
+                        .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
                     onBullet = { toggleListType(ListType.BULLET) },
                     onOrdered = { toggleListType(ListType.ORDERED) },
                     onCheckbox = {
