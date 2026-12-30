@@ -1,13 +1,11 @@
 package com.earendil.todonotes.ui.todos
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import com.earendil.todonotes.ui.theme.filledTextFieldColors
 import androidx.compose.runtime.*
@@ -216,7 +214,7 @@ fun TodoEditDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null)
+                        Icon(Symbols.Clock, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         // M14m: "Di, 24. Nov · 00:00" statt "2026-11-24 00:00"
                         Text(
@@ -279,7 +277,7 @@ fun NotificationStyleDropdown(selected: Int, onSelect: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Icons.Default.Notifications,
+            Symbols.Bell,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

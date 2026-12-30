@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.history
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -41,7 +40,6 @@ import com.earendil.todonotes.data.entity.Todo
 import com.earendil.todonotes.data.repo.formatDateGerman
 import com.earendil.todonotes.ui.components.SwipeToDeleteRow
 import com.earendil.todonotes.ui.components.linkified
-import androidx.compose.material.icons.outlined.Refresh
 import com.earendil.todonotes.ui.components.ScreenTitle
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
@@ -139,7 +137,7 @@ fun HistoryScreen(
                                                 color = changeColor
                                             )
                                             Icon(
-                                                Icons.AutoMirrored.Filled.ArrowForward,
+                                                Symbols.ArrowRight,
                                                 contentDescription = "zu",
                                                 tint = changeColor,
                                                 modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)
@@ -372,7 +370,7 @@ private fun WideHistoryRow(
                 Spacer(Modifier.size(4.dp))
                 IconButton(onClick = onReopen, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        Icons.Outlined.Refresh,
+                        Symbols.RefreshCw,
                         contentDescription = "Wieder öffnen",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)

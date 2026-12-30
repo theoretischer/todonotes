@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.settings
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
@@ -20,17 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import com.earendil.todonotes.ui.theme.filledTextFieldColors
 import androidx.compose.material3.Button
@@ -108,7 +98,7 @@ fun SettingsScreen(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Symbols.ArrowLeft,
                         contentDescription = "Zurück"
                     )
                 }
@@ -254,7 +244,7 @@ private fun ProfileSection(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                Icons.Filled.AdminPanelSettings,
+                                Symbols.ShieldCheck,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -273,7 +263,7 @@ private fun ProfileSection(
                 onClick = pickImage,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Symbols.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(4.dp))
                 Text("Profilbild ändern")
             }
@@ -295,7 +285,7 @@ private fun ProfileSection(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 leadingIcon = {
-                    Icon(Icons.Outlined.Person, contentDescription = null)
+                    Icon(Symbols.User, contentDescription = null)
                 }
             )
 
@@ -313,7 +303,7 @@ private fun ProfileSection(
                 visualTransformation = if (showPassword) VisualTransformation.None
                     else PasswordVisualTransformation(),
                 leadingIcon = {
-                    Icon(Icons.Outlined.Key, contentDescription = null)
+                    Icon(Symbols.KeyRound, contentDescription = null)
                 },
                 trailingIcon = {
                     TextButton(onClick = { showPassword = !showPassword }) {
@@ -351,7 +341,7 @@ private fun ProfileSection(
                     onClick = onSync,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Symbols.RefreshCw, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.height(4.dp))
                     Text("Sync")
                 }
@@ -359,7 +349,7 @@ private fun ProfileSection(
                     onClick = onLogout,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Symbols.LogOut, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.height(4.dp))
                     Text("Abmelden")
                 }
@@ -396,7 +386,7 @@ private fun AdminSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Filled.AdminPanelSettings,
+                    Symbols.ShieldCheck,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -464,7 +454,7 @@ private fun AdminSection(
                 onClick = { showCreateDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Symbols.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(4.dp))
                 Text("Neuen Benutzer")
             }
@@ -529,7 +519,7 @@ private fun UserRow(
         } else {
             IconButton(onClick = { showDeleteConfirm = true }) {
                 Icon(
-                    Icons.Filled.Delete,
+                    Symbols.Trash,
                     contentDescription = "Löschen",
                     tint = MaterialTheme.colorScheme.error
                 )
@@ -739,7 +729,7 @@ private fun DangerZoneSection(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Symbols.Trash, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(4.dp))
                 Text("Meine Daten löschen")
             }
@@ -753,7 +743,7 @@ private fun DangerZoneSection(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Symbols.Trash, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.height(4.dp))
                     Text("Alle Daten löschen (Admin)")
                 }

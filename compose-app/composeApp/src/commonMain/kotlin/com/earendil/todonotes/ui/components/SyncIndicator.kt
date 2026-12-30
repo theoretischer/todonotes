@@ -1,13 +1,10 @@
 package com.earendil.todonotes.ui.components
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,22 +49,22 @@ fun SyncIndicator(
 
     val (icon, tint, label) = when {
         syncState.syncing -> Triple(
-            Icons.Filled.Sync,
+            Symbols.RefreshCw,
             MaterialTheme.colorScheme.primary,
             "läuft…"
         )
         syncState.hasError -> Triple(
-            Icons.Filled.CloudOff,
+            Symbols.CloudOff,
             MaterialTheme.colorScheme.error,
             "Fehler"
         )
         syncState.pending -> Triple(
-            Icons.Filled.Save,
+            Symbols.Save,
             MaterialTheme.colorScheme.primary,
             "ausstehend"
         )
         syncState.lastSyncAt == 0L -> Triple(
-            Icons.Filled.Save,
+            Symbols.Save,
             MaterialTheme.colorScheme.onSurfaceVariant,
             "—"
         )
@@ -79,7 +76,7 @@ fun SyncIndicator(
                 else -> "vor ${secs / 3600}h"
             }
             Triple(
-                Icons.Filled.Save,
+                Symbols.Save,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 text
             )

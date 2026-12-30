@@ -1,5 +1,6 @@
 package com.earendil.todonotes
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -28,16 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -838,7 +829,7 @@ private fun SidebarHead(
                 .offset(x = headButtonX)
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.MenuOpen,
+                Symbols.PanelLeft,
                 contentDescription = if (collapsed) "Navigator aufklappen" else "Navigator minimieren"
             )
         }
@@ -999,10 +990,10 @@ private data class EditorTarget(
 )
 
 private enum class Tab(val label: String, val selected: ImageVector, val unselected: ImageVector) {
-    Todos("Aufgaben", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircle),
-    Habits("Gewohnheiten", Icons.Filled.Repeat, Icons.Outlined.Repeat),
-    Notes("Notizen", Icons.Filled.Edit, Icons.Outlined.Edit),
-    History("Verlauf", Icons.Filled.History, Icons.Outlined.History)
+    Todos("Aufgaben", Symbols.CircleCheck, Symbols.CircleCheck),
+    Habits("Gewohnheiten", Symbols.Repeat, Symbols.Repeat),
+    Notes("Notizen", Symbols.SquarePen, Symbols.SquarePen),
+    History("Verlauf", Symbols.History, Symbols.History)
 }
 
 @Composable

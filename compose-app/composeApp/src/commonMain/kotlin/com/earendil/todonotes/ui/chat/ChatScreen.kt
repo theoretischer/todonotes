@@ -5,6 +5,7 @@
 
 package com.earendil.todonotes.ui.chat
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -37,13 +38,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import com.earendil.todonotes.ui.theme.filledTextFieldColors
@@ -252,7 +246,7 @@ fun ChatScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 actions = {
@@ -584,7 +578,7 @@ private fun QuotePreviewBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Icons.Default.FormatQuote,
+            Symbols.Quote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
@@ -608,7 +602,7 @@ private fun QuotePreviewBar(
         )
         IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
             Icon(
-                Icons.Default.Close,
+                Symbols.Close,
                 contentDescription = "Zitat abbrechen",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -676,7 +670,7 @@ private fun ChatInputBar(
             enabled = text.text.isNotBlank()
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.Send,
+                Symbols.ArrowUp,
                 contentDescription = "Senden",
                 tint = if (text.text.isNotBlank()) MaterialTheme.colorScheme.primary
                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -719,14 +713,14 @@ private fun EditMessageDialog(
                 onClick = { onConfirm(editText) },
                 enabled = editText.isNotBlank() && editText != message.text
             ) {
-                Icon(Icons.Default.Check, contentDescription = "Speichern")
+                Icon(Symbols.Check, contentDescription = "Speichern")
             }
         },
         dismissButton = {
             Row {
                 // M14n: Löschen links als Icon-Button (rot), Abbrechen nur Text.
                 TextButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
+                    Icon(Symbols.Trash, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
                 }
                 TextButton(onClick = onDismiss) { Text("Abbrechen") }
             }

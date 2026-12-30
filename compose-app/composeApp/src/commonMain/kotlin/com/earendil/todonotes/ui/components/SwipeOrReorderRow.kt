@@ -2,6 +2,7 @@
 
 package com.earendil.todonotes.ui.components
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -19,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -142,7 +141,7 @@ fun SwipeOrReorderRow(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.Delete,
+                        Symbols.Trash,
                         contentDescription = "Löschen",
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )

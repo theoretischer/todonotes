@@ -1,12 +1,11 @@
 package com.earendil.todonotes.ui.components
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +61,7 @@ fun AvatarImage(
                 )
             } else {
                 Icon(
-                    Icons.Filled.Person,
+                    Symbols.User,
                     contentDescription = "Avatar",
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size((sizeDp * 0.6f).dp)

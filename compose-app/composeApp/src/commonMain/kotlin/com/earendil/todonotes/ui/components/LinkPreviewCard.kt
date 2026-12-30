@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.components
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -108,7 +107,7 @@ fun LinkPreviewCard(
             }
             if (bitmap == null) {
                 Icon(
-                    Icons.Filled.Link,
+                    Symbols.Link,
                     contentDescription = null,
                     tint = subColor,
                     modifier = Modifier.size(14.dp)
@@ -172,7 +171,7 @@ fun LinkPreviewPlaceholder(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Filled.Link,
+                Symbols.Link,
                 contentDescription = null,
                 tint = (if (onBubble) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurface).copy(alpha = 0.4f),

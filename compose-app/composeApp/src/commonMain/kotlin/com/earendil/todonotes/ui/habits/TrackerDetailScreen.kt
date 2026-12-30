@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,12 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import com.earendil.todonotes.ui.theme.filledTextFieldColors
 import androidx.compose.runtime.*
@@ -86,13 +81,13 @@ fun TrackerDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 // Zahnrad in der Ecke → bearbeiten
                 actions = {
                     IconButton(onClick = { showEdit = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Bearbeiten")
+                        Icon(Symbols.Settings, contentDescription = "Bearbeiten")
                     }
                 },
                 // M15b (Breitbild): TopBar in SEITEN-Hintergrundfarbe — kein
@@ -226,7 +221,7 @@ private fun HabitPeriodSection(
         )
         Spacer(Modifier.weight(1f))
         FilledIconButton(onClick = { onLogHabit(habit.id) }) {
-            Icon(Icons.Default.Add, contentDescription = "+1")
+            Icon(Symbols.Plus, contentDescription = "+1")
         }
     }
     Text(
@@ -551,14 +546,14 @@ private fun SatisfactionSection(
             onClick = { onRatingChange(habit.id, -1) },
             enabled = rating > 0
         ) {
-            Icon(Icons.Default.Remove, contentDescription = "Weniger")
+            Icon(Symbols.Minus, contentDescription = "Weniger")
         }
         Spacer(Modifier.width(8.dp))
         FilledIconButton(
             onClick = { onRatingChange(habit.id, +1) },
             enabled = rating < 10
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Mehr")
+            Icon(Symbols.Plus, contentDescription = "Mehr")
         }
     }
 
@@ -617,7 +612,7 @@ private fun SatisfactionSection(
                         color = changeColor
                     )
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
+                        Symbols.ArrowRight,
                         contentDescription = "zu",
                         tint = changeColor,
                         modifier = Modifier.size(16.dp).padding(horizontal = 2.dp)

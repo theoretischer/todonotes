@@ -2,27 +2,13 @@
 
 package com.earendil.todonotes.ui.todos
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Notes
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Notes
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.*
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.*
@@ -198,7 +184,7 @@ fun QuickAddBar(
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            Icons.Default.Check,
+                            Symbols.Check,
                             contentDescription = "Erstellen",
                             tint = if (title.isNotBlank()) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -244,7 +230,7 @@ fun QuickAddBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 QuickOptionButton(
-                    icon = if (hasDate) Icons.Filled.Event else Icons.Outlined.Event,
+                    icon = if (hasDate) Symbols.Calendar else Symbols.Calendar,
                     contentDescription = "Datum & Uhrzeit",
                     // Nur wenn gesetzt: gewähltes Datum zeigen (sonst kein Text —
                     // ausgewählt = farbiger Icon).
@@ -260,7 +246,7 @@ fun QuickAddBar(
                 )
                 Box {
                     QuickOptionButton(
-                        icon = if (recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE) Icons.Filled.Repeat else Icons.Outlined.Repeat,
+                        icon = if (recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE) Symbols.Repeat else Symbols.Repeat,
                         contentDescription = "Wiederholung",
                         label = null,
                         selected = recurrenceState.freq != com.earendil.todonotes.ui.components.RecurFreq.NONE,
@@ -300,7 +286,7 @@ fun QuickAddBar(
                 }
                 Box {
                     QuickOptionButton(
-                        icon = if (notificationStyle != NotificationStyle.SILENT.value) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+                        icon = if (notificationStyle != NotificationStyle.SILENT.value) Symbols.Bell else Symbols.Bell,
                         contentDescription = "Benachrichtigung",
                         label = null,
                         selected = notificationStyle != NotificationStyle.SILENT.value,
@@ -310,29 +296,29 @@ fun QuickAddBar(
                         DropdownMenuItem(
                             text = { Text("Vollbild") },
                             onClick = { notificationStyle = NotificationStyle.FULLSCREEN.value; showNotificationMenu = false },
-                            leadingIcon = { Icon(Icons.Filled.Notifications, null) }
+                            leadingIcon = { Icon(Symbols.Bell, null) }
                         )
                         DropdownMenuItem(
                             text = { Text("Benachrichtigung") },
                             onClick = { notificationStyle = NotificationStyle.NOTIFICATION.value; showNotificationMenu = false },
-                            leadingIcon = { Icon(Icons.Outlined.Notifications, null) }
+                            leadingIcon = { Icon(Symbols.Bell, null) }
                         )
                         DropdownMenuItem(
                             text = { Text("Stumm") },
                             onClick = { notificationStyle = NotificationStyle.SILENT.value; showNotificationMenu = false },
-                            leadingIcon = { Icon(Icons.Outlined.Remove, null) }
+                            leadingIcon = { Icon(Symbols.Minus, null) }
                         )
                     }
                 }
                 QuickOptionButton(
-                    icon = if (logToHistory) Icons.Filled.History else Icons.Outlined.History,
+                    icon = if (logToHistory) Symbols.History else Symbols.History,
                     contentDescription = "In Verlauf eintragen",
                     label = null,
                     selected = logToHistory,
                     onClick = { logToHistory = !logToHistory }
                 )
                 QuickOptionButton(
-                    icon = if (notesOpen) Icons.Filled.Notes else Icons.Outlined.Notes,
+                    icon = if (notesOpen) Symbols.NotebookText else Symbols.NotebookText,
                     contentDescription = "Notizen",
                     label = null,
                     selected = notesOpen,
@@ -340,7 +326,7 @@ fun QuickAddBar(
                 )
                 if (showSendToNotes) {
                     QuickOptionButton(
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        icon = Symbols.BookOpen,
                         contentDescription = "An Notiz anhängen",
                         label = null,
                         selected = true,

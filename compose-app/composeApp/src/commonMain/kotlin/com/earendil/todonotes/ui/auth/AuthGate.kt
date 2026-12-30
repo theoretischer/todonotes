@@ -2,6 +2,7 @@
 
 package com.earendil.todonotes.ui.auth
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,7 +109,7 @@ private fun LogoHeader(title: String, subtitle: String? = null) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                Icons.Filled.Lock,
+                Symbols.Lock,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )

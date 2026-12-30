@@ -1,12 +1,11 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import com.earendil.todonotes.ui.components.RoundCheckbox
 import com.earendil.todonotes.ui.theme.filledTextFieldColors
@@ -181,7 +180,7 @@ fun HabitEditDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null)
+                        Icon(Symbols.Clock, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(formatStartLabel(startDate.year, startDate.monthNumber, startDate.dayOfMonth))
                     }

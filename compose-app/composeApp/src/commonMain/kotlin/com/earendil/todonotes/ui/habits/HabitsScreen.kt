@@ -1,5 +1,6 @@
 package com.earendil.todonotes.ui.habits
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
@@ -11,12 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -194,7 +189,7 @@ fun HabitsScreen(
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Neu")
+            Icon(Symbols.Plus, contentDescription = "Neu")
         }
     }
 
@@ -213,7 +208,7 @@ fun HabitsScreen(
                 modifier = Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp)
             )
             NewHabitMenuItem(
-                icon = { Icon(Icons.Default.Repeat, contentDescription = null) },
+                icon = { Icon(Symbols.Repeat, contentDescription = null) },
                 text = "Neue Gewohnheit",
                 subtitle = "n-mal pro Zeitraum tracken",
                 onClick = {
@@ -223,7 +218,7 @@ fun HabitsScreen(
                 }
             )
             NewHabitMenuItem(
-                icon = { Icon(Icons.Default.Timeline, contentDescription = null) },
+                icon = { Icon(Symbols.ChartLine, contentDescription = null) },
                 text = "Neues Zufriedenheits-Tracking",
                 subtitle = "0–10 Skala, Verlauf als Grafik",
                 onClick = {
@@ -358,7 +353,7 @@ private fun HabitCard(
                 // Menü (Bearbeiten/Periode abschließen)
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Optionen")
+                        Icon(Symbols.More, contentDescription = "Optionen")
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
@@ -399,7 +394,7 @@ private fun HabitCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton(onClick = onLog) {
-                    Icon(Icons.Default.Add, contentDescription = "+1")
+                    Icon(Symbols.Plus, contentDescription = "+1")
                 }
             }
         }
@@ -461,14 +456,14 @@ private fun SatisfactionCard(
                     onClick = onRatingDown,
                     enabled = rating > 0
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Weniger")
+                    Icon(Symbols.Minus, contentDescription = "Weniger")
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton(
                     onClick = onRatingUp,
                     enabled = rating < 10
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Mehr")
+                    Icon(Symbols.Plus, contentDescription = "Mehr")
                 }
             }
         }

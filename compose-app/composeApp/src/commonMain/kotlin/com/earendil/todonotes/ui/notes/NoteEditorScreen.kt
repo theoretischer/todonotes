@@ -4,6 +4,7 @@
 
 package com.earendil.todonotes.ui.notes
 
+import dev.theoretischer.style.Symbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -29,16 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FormatBold
-import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.FormatUnderlined
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,25 +104,25 @@ private fun CompactFormatBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBold, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatBold, contentDescription = "Fett")
+                Icon(Symbols.Bold, contentDescription = "Fett")
             }
             IconButton(onClick = onItalic, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatItalic, contentDescription = "Kursiv")
+                Icon(Symbols.Italic, contentDescription = "Kursiv")
             }
             IconButton(onClick = onUnderline, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatUnderlined, contentDescription = "Unterstrichen")
+                Icon(Symbols.Underline, contentDescription = "Unterstrichen")
             }
             IconButton(onClick = onBullet, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatListBulleted, contentDescription = "Aufzählung")
+                Icon(Symbols.List, contentDescription = "Aufzählung")
             }
             IconButton(onClick = onOrdered, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatListNumbered, contentDescription = "Nummerierung")
+                Icon(Symbols.ListOrdered, contentDescription = "Nummerierung")
             }
             IconButton(onClick = onCheckbox, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.RadioButtonUnchecked, contentDescription = "Checkbox")
+                Icon(Symbols.Circle, contentDescription = "Checkbox")
             }
             IconButton(onClick = onArrow, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FormatQuote, contentDescription = "Pfeil-Liste")
+                Icon(Symbols.Quote, contentDescription = "Pfeil-Liste")
             }
         }
     }
@@ -507,7 +498,7 @@ fun NoteEditorScreen(
                         vm.flushNow()
                         onBack()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Symbols.ArrowLeft, contentDescription = "Zurück")
                     }
                 },
                 actions = {
@@ -518,7 +509,7 @@ fun NoteEditorScreen(
                             editing = false
                             vm.flushNow()
                         }) {
-                            Icon(Icons.Filled.Check, contentDescription = "Fertig")
+                            Icon(Symbols.Check, contentDescription = "Fertig")
                         }
                     }
                     com.earendil.todonotes.ui.components.SyncIndicator(

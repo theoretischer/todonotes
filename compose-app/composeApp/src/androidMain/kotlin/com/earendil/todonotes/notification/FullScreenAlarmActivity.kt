@@ -1,5 +1,6 @@
 package com.earendil.todonotes.notification
 
+import dev.theoretischer.style.Symbols
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -18,10 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -178,7 +175,7 @@ private fun FullScreenAlarmContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Filled.Alarm,
+                            Symbols.AlarmClock,
                             contentDescription = null,
                             tint = colors.primary,
                             modifier = Modifier.size(44.dp)
@@ -214,7 +211,7 @@ private fun FullScreenAlarmContent(
                         onClick = onDone,
                         modifier = Modifier.fillMaxWidth().height(64.dp)
                     ) {
-                        Icon(Icons.Filled.Check, contentDescription = null)
+                        Icon(Symbols.Check, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Erledigt", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -222,7 +219,7 @@ private fun FullScreenAlarmContent(
                         onClick = onSnooze,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Filled.Close, contentDescription = null)
+                        Icon(Symbols.Close, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Schließen", fontSize = 16.sp)
                     }
