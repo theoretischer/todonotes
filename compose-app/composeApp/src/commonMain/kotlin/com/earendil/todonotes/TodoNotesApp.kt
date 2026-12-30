@@ -35,6 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import dev.theoretischer.style.Corners
+import dev.theoretischer.style.softClick
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -637,7 +640,14 @@ fun TodoNotesApp(
                                         contentDescription = tab.label
                                     )
                                 },
-                                label = { Text(tab.label) }
+                                label = { Text(tab.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface
+                                )
                             )
                         }
                     }
@@ -926,9 +936,8 @@ private fun SidebarProfile(
     }
 }
 
-/** M15c: Tab-Eintrag der Seitenleiste — M3-Spec-Pille (56dp hoch,
- *  28dp-Radius, secondaryContainer) mit 12dp Randabstand, Label
- *  blendet beim Zusammenklappen weich aus. */
+/** Eintrag der Seitenleiste, wie in hermes-assistant: gewählt hellblau mit dunkler Schrift.
+ *  Das Label blendet beim Zusammenklappen weich aus. */
 @Composable
 private fun SidebarItem(
     label: String,
@@ -937,44 +946,34 @@ private fun SidebarItem(
     collapsed: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(horizontal = 12.dp, vertical = 2.dp)
+    val colors = MaterialTheme.colorScheme
+    val color = if (selected) colors.onPrimaryContainer else colors.onSurface
+    Row(
+        Modifier
+            .padding(horizontal = 14.dp, vertical = 1.dp)
             .fillMaxWidth()
-            .height(56.dp)
-            // Über die Pill-Kante laufender Rest-Text wird abgeschnitten.
-            .clipToBounds()
+            .softClick(Corners.row, if (selected) colors.primaryContainer else Color.Transparent, onClick = onClick)
+            .height(50.dp)
+            // Immer 14dp: so sitzt das Icon auch zusammengeklappt mittig (52dp breit, 24dp Icon).
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-            // IMMER Start: Beim 56dp-Pill (16dp-Padding, 24dp-Icon) liegt das
-            // Icon bei Start-Padding exakt optisch ZENTRIERT — kein Absprung
-            // von Start zu Center beim Zusammenklappen (Nutzer-Report).
+        Icon(icon, contentDescription = label, tint = color)
+        AnimatedVisibility(
+            visible = !collapsed,
+            enter = fadeIn() + expandHorizontally(),
+            exit = fadeOut() + shrinkHorizontally()
         ) {
-            Icon(icon, contentDescription = label)
-            AnimatedVisibility(
-                visible = !collapsed,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally()
-            ) {
-                Row {
-                    Spacer(Modifier.width(12.dp))
-                    // Fix (Nutzer-Report): Labels brachen während der
-                    // Breiten-Animation mehrzeilig um — einzeilig + Clip.
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip
-                    )
-                }
+            Row {
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    label,
+                    color = color,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip
+                )
             }
         }
     }
