@@ -79,6 +79,18 @@ def _create_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_tokens_token ON tokens(token);
         CREATE INDEX IF NOT EXISTS idx_tokens_user_id ON tokens(user_id);
 
+        -- Schlüssel für Programme (nur /api/v1), gespeichert als Hash.
+        CREATE TABLE IF NOT EXISTS api_keys (
+            id           TEXT PRIMARY KEY,
+            user_id      TEXT NOT NULL,
+            name         TEXT NOT NULL,
+            key_hash     TEXT NOT NULL UNIQUE,
+            can_write    INTEGER NOT NULL,
+            created_at   INTEGER NOT NULL,
+            last_used_at INTEGER,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
         -- App-Einstellungen (Key-Value, z.B. open_registration).
         CREATE TABLE IF NOT EXISTS app_settings (
             key   TEXT PRIMARY KEY,

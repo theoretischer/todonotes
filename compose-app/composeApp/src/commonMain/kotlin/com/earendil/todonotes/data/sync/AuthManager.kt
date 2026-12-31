@@ -180,6 +180,8 @@ class AuthManager(
         return response.body<AvatarUploadResponse>().filename
     }
 
+    val serverAddress: String get() = prefs.serverUrl
+
     /** Avatar-URL für einen User (relativ zur serverUrl). */
     fun avatarUrl(userId: String): String {
         return "${prefs.serverUrl}/avatars/$userId"
@@ -256,6 +258,31 @@ class AuthManager(
         if (!resp.status.value.toString().startsWith("2")) {
             throw RuntimeException(extractErrorMessage(resp))
         }
+    }
+
+    // --- API-Schlüssel ---
+
+    suspend fun apiKeys(): List<ApiKey> {
+        val resp = httpClient.get("${prefs.serverUrl}/auth/api-keys") { bearerAuth(prefs.token) }
+        // 404: der Server ist älter als die App.
+        check(resp.status.value != 404) { "Dafür muss zuerst der Server aktualisiert werden." }
+        if (resp.status.value !in 200..299) throw RuntimeException(extractErrorMessage(resp))
+        return resp.body()
+    }
+
+    suspend fun createApiKey(name: String, canWrite: Boolean): ApiKey {
+        val resp = httpClient.post("${prefs.serverUrl}/auth/api-keys") {
+            bearerAuth(prefs.token)
+            contentType(ContentType.Application.Json)
+            setBody(ApiKeyRequest(name, canWrite))
+        }
+        if (resp.status.value !in 200..299) throw RuntimeException(extractErrorMessage(resp))
+        return resp.body()
+    }
+
+    suspend fun deleteApiKey(id: String) {
+        val resp = httpClient.delete("${prefs.serverUrl}/auth/api-keys/$id") { bearerAuth(prefs.token) }
+        if (resp.status.value !in 200..299) throw RuntimeException(extractErrorMessage(resp))
     }
 
     private fun saveAuth(auth: AuthResponse, username: String) {

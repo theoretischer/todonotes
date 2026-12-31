@@ -17,6 +17,8 @@ services:
       SYNC_TOKEN: ${SYNC_TOKEN:-}
       DB_PATH: /app/data/todonotes.db
       DATA_DIR: /app/data
+      # Für Datumsangaben in der API.
+      API_TIMEZONE: ${API_TIMEZONE:-Europe/Berlin}
       # Web-App (Wasm-dist, per deploy-web.sh ins Repo kopiert & committet)
       WEB_DIR: /app/web
 

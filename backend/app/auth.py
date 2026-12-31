@@ -377,6 +377,7 @@ def update_profile(
                 "UPDATE users SET password_hash = ? WHERE id = ?",
                 (password_hash, user_id),
             )
+            conn.execute("DELETE FROM api_keys WHERE user_id = ?", (user_id,))
             conn.execute(
                 "DELETE FROM tokens WHERE user_id = ? AND token != ?",
                 (user_id, token),

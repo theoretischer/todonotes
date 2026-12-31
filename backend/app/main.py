@@ -15,10 +15,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, avatars, db, ratelimit, sync
+from . import api, apikeys, auth, avatars, db, ratelimit, sync
 from .models import (
     AdminCreateUserRequest,
     AdminUserResponse,
+    ApiKeyRequest,
     AuthResponse,
     LoginRequest,
     MigrateLegacyRequest,
@@ -256,6 +257,27 @@ def admin_update_settings_endpoint(
     return auth.update_settings(req.open_registration)
 
 
+# --- API-Schlüssel (nur mit normaler Anmeldung verwaltbar) ---
+
+@app.get("/auth/api-keys")
+def list_api_keys(user_id: str = Depends(verify_token)) -> list[dict]:
+    return apikeys.list_keys(user_id)
+
+
+@app.post("/auth/api-keys")
+def create_api_key(req: ApiKeyRequest, user_id: str = Depends(verify_token)) -> dict:
+    return apikeys.create_key(user_id, req.name, req.can_write)
+
+
+@app.delete("/auth/api-keys/{key_id}")
+def delete_api_key(key_id: str, user_id: str = Depends(verify_token)) -> dict:
+    apikeys.delete_key(user_id, key_id)
+    return {"ok": True}
+
+
+app.include_router(api.router)
+
+
 # --- Daten-Löschen (mit Passwort-Bestätigung) ---
 
 @app.delete("/me/data")
@@ -313,7 +335,7 @@ def wipe_all_data(
         for table in (
             "chat_messages", "notes", "folders",
             "habit_history", "habit_logs", "habits",
-            "todos", "tokens", "users",
+            "todos", "api_keys", "tokens", "users",
         ):
             conn.execute(f"DELETE FROM {table}")
         # wipe_epoch setzen → alle Geräte leeren lokal beim nächsten Sync.

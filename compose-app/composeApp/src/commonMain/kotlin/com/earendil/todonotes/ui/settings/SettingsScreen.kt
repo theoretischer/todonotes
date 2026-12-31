@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -40,12 +41,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.earendil.todonotes.data.repo.formatDateGerman
 import com.earendil.todonotes.data.sync.AdminUserResponse
+import com.earendil.todonotes.data.sync.ApiKey
 import com.earendil.todonotes.data.sync.UserProfileResponse
 import com.earendil.todonotes.rememberImagePicker
 import com.earendil.todonotes.ui.AuthViewModel
@@ -70,7 +75,8 @@ import dev.theoretischer.style.SwitchRow
 private enum class SettingsPage(val title: String) {
     PROFILE("Profil"),
     USERS("Benutzer"),
-    DATA("Daten löschen")
+    DATA("Daten löschen"),
+    API("API-Zugang")
 }
 
 /** Einstellungen als Overlay, aufgebaut wie in hermes-assistant: Übersicht aus Karten, dahinter Unterseiten. */
@@ -117,6 +123,7 @@ fun SettingsScreen(
                             SettingsPage.PROFILE -> profile?.let { ProfilePage(vm, it) }
                             SettingsPage.USERS -> UsersPage(vm, profile?.userId.orEmpty())
                             SettingsPage.DATA -> DataPage(vm, profile?.isAdmin == true, onWipeComplete)
+                            SettingsPage.API -> ApiPage(vm)
                         }
                     }
                 }
@@ -152,6 +159,10 @@ private fun ColumnScope.Overview(
     }
     if (profile?.isAdmin == true) SoftCard {
         LinkRow("Benutzer", "Konten und Registrierung", AppIcons.ShieldCheck) { onOpen(SettingsPage.USERS) }
+    }
+
+    SoftCard {
+        LinkRow("API-Zugang", "Für Assistenten und eigene Programme", AppIcons.Link) { onOpen(SettingsPage.API) }
     }
 
     SectionTitle("Darstellung", Modifier.padding(top = 8.dp))
@@ -312,6 +323,77 @@ private fun CreateUserDialog(onClose: () -> Unit, onCreate: (String, String, Str
             Text("Admin-Rechte", Modifier.weight(1f))
             SoftSwitch(isAdmin) { isAdmin = it }
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.ApiPage(vm: AuthViewModel) {
+    val keys by vm.apiKeys.collectAsState()
+    val created by vm.newApiKey.collectAsState()
+    var creating by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<ApiKey?>(null) }
+    LaunchedEffect(Unit) { vm.loadApiKeys() }
+
+    Footnote(
+        "Mit einem Schlüssel kann ein Programm deine Aufgaben, Gewohnheiten, Zufriedenheit und Notizen " +
+            "lesen und bearbeiten. Löschen, Konto und Verwaltung bleiben gesperrt."
+    )
+    keys?.let { list ->
+        SoftCard {
+            if (list.isEmpty()) CardRow("Noch keine Schlüssel")
+            list.forEachIndexed { index, key ->
+                if (index > 0) CardDivider()
+                CardRow(
+                    key.name,
+                    (if (key.canWrite) "Lesen und schreiben" else "Nur lesen") + " · " +
+                        (key.lastUsedAt?.let { "zuletzt benutzt am ${formatDateGerman(it)}" } ?: "noch nie benutzt")
+                ) {
+                    IconTap(AppIcons.Trash, "Widerrufen", tint = MaterialTheme.colorScheme.error, size = 44.dp) { deleting = key }
+                }
+            }
+        }
+        PillButton("Neuer Schlüssel", accent = true, Modifier.fillMaxWidth()) { creating = true }
+    }
+    Footnote("Adresse: ${vm.serverAddress}/api/v1\nEin Passwortwechsel widerruft alle Schlüssel.")
+
+    if (creating) {
+        var name by remember { mutableStateOf("") }
+        var canWrite by remember { mutableStateOf(true) }
+        ActionDialog(
+            "Neuer Schlüssel", "Erstellen", { creating = false },
+            onYes = { vm.createApiKey(name.trim(), canWrite) },
+            enabled = name.isNotBlank()
+        ) {
+            SoftField(name, { name = it }, "", label = "Name, z. B. Hermes")
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Darf ändern", Modifier.weight(1f))
+                SoftSwitch(canWrite) { canWrite = it }
+            }
+        }
+    }
+    created?.key?.let { secret ->
+        val clipboard = LocalClipboardManager.current
+        ActionDialog(
+            "Dein Schlüssel", "Kopieren", { vm.dismissNewApiKey() },
+            onYes = { clipboard.setText(AnnotatedString(secret)) },
+            no = "Schließen",
+            onNo = {}
+        ) {
+            Text(
+                "Er wird nur dieses eine Mal angezeigt. Behandle ihn wie ein Passwort.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SelectionContainer { Text(secret, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    deleting?.let { key ->
+        ConfirmDialog(
+            "Schlüssel widerrufen?",
+            "„${key.name}“ kommt danach nicht mehr an deine Daten.",
+            "Widerrufen",
+            onClose = { deleting = null }
+        ) { vm.deleteApiKey(key.id) }
     }
 }
 
