@@ -1,6 +1,7 @@
 package com.earendil.todonotes.ui
 
 import com.earendil.todonotes.data.sync.AdminUserResponse
+import com.earendil.todonotes.data.sync.ApiKey
 import com.earendil.todonotes.getPlatform
 import com.earendil.todonotes.data.sync.AuthManager
 import com.earendil.todonotes.data.sync.AuthResult
@@ -295,6 +296,8 @@ class AuthViewModel(
         _profile.value = null
         _avatarBytes.value = null
         _adminUsers.value = emptyList()
+        _apiKeys.value = null
+        _newApiKey.value = null
         _settings.value = null
         // WICHTIG: State SYNCHRON auf Loading setzen, bevor checkAuth() its
         // Coroutine startet. Sonst ist _state noch Authenticated → AuthGate
@@ -309,6 +312,42 @@ class AuthViewModel(
         vmScope.launch {
             try { syncManager.sync() }
             catch (e: Throwable) { println("SYNC[manual]: ${e::class.simpleName}: ${e.message}") }
+        }
+    }
+
+    // --- API-Schlüssel ---
+
+    /** null, solange noch nicht geladen. */
+    private val _apiKeys = MutableStateFlow<List<ApiKey>?>(null)
+    val apiKeys: StateFlow<List<ApiKey>?> = _apiKeys.asStateFlow()
+
+    /** Der gerade angelegte Schlüssel; nur so lange bekannt, bis er weggeklickt wird. */
+    private val _newApiKey = MutableStateFlow<ApiKey?>(null)
+    val newApiKey: StateFlow<ApiKey?> = _newApiKey.asStateFlow()
+
+    val serverAddress: String get() = authManager.serverAddress
+
+    fun loadApiKeys() = apiKeyAction { }
+
+    fun createApiKey(name: String, canWrite: Boolean) = apiKeyAction {
+        _newApiKey.value = authManager.createApiKey(name, canWrite)
+    }
+
+    fun deleteApiKey(id: String) = apiKeyAction { authManager.deleteApiKey(id) }
+
+    fun dismissNewApiKey() {
+        _newApiKey.value = null
+    }
+
+    private fun apiKeyAction(action: suspend () -> Unit) {
+        _error.value = null
+        vmScope.launch {
+            try {
+                action()
+                _apiKeys.value = authManager.apiKeys()
+            } catch (e: Throwable) {
+                _error.value = e.message
+            }
         }
     }
 

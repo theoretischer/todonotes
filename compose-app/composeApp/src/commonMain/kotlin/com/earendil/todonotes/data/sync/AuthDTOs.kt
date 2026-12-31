@@ -120,3 +120,18 @@ data class AvatarUploadRequest(
 data class AvatarUploadResponse(
     val filename: String
 )
+
+/** Schlüssel für Programme, die über /api/v1 zugreifen. */
+@Serializable
+data class ApiKey(
+    val id: String,
+    val name: String,
+    @SerialName("can_write") val canWrite: Boolean,
+    @SerialName("created_at") val createdAt: Long,
+    @SerialName("last_used_at") val lastUsedAt: Long? = null,
+    /** Nur direkt nach dem Anlegen gefüllt. */
+    val key: String? = null
+)
+
+@Serializable
+data class ApiKeyRequest(val name: String, @SerialName("can_write") val canWrite: Boolean)

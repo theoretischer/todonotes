@@ -65,6 +65,25 @@ das als `Authorization: Bearer <token>` mitgeschickt wird.
   anderen Geräte) bei einem Passwortwechsel.
 - `SYNC_TOKEN` in `.env` ist nur für alte Clients; leer = abgeschaltet.
 
+## API für Programme (`/api/v1`)
+
+Schlüssel in der App unter Einstellungen → API-Zugang anlegen und als
+`Authorization: Bearer tn_…` mitschicken. Er gilt nur hier, nicht für Sync,
+Konto oder Admin; „nur lesen“ sperrt alle Änderungen. Löschen kann die API nicht.
+Ein Passwortwechsel widerruft alle Schlüssel. Zeiten sind `2026-01-31T18:00` in
+`API_TIMEZONE`.
+
+| Pfad | |
+|---|---|
+| `GET /me` | wem der Schlüssel gehört, aktuelle Zeit |
+| `GET /todos?status=open\|done\|all` · `POST /todos` · `PATCH /todos/{id}` | Aufgaben (`done: true` hakt ab) |
+| `GET /habits` · `POST /habits` · `PATCH /habits/{id}` | Gewohnheiten und Zufriedenheit (`rating`) |
+| `POST /habits/{id}/log` · `/undo` · `GET /habits/{id}/history` | abhaken, Verlauf |
+| `GET /folders` · `GET /notes?query=` · `GET /notes/{id}` | Notizen lesen |
+| `POST /notes` · `PATCH /notes/{id}` · `POST /notes/{id}/messages` | Notizen schreiben |
+
+Alle Felder: `/docs`. Tests: `python -m pytest test_api.py` (braucht `pytest httpx`).
+
 ## Deploy auf Server (mit Reverse-Proxy)
 
 Das Image lauscht auf Port 8000. Für `todo.christopherh.de` einen Reverse-Proxy

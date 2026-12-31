@@ -217,3 +217,8 @@ class UpdateSettingsRequest(BaseModel):
 class PasswordConfirmRequest(BaseModel):
     """Passwort-Bestätigung für destruktive Aktionen (Daten löschen)."""
     password: str
+
+
+class ApiKeyRequest(BaseModel):
+    name: str
+    can_write: bool = True
