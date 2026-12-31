@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Wecken aus Doze / Idle -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Hintergrund-Abgleich nach einem Neustart weiterführen -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Vibration -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -56,6 +58,19 @@
         <receiver
             android:name=".notification.AlarmReceiver"
             android:exported="false" />
+
+        <!-- Regelmäßiger Abgleich im Hintergrund -->
+        <service
+            android:name=".BackgroundSyncService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
