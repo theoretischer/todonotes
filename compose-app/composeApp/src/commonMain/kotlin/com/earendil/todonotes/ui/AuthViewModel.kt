@@ -4,6 +4,7 @@ import com.earendil.todonotes.data.sync.AdminUserResponse
 import com.earendil.todonotes.getPlatform
 import com.earendil.todonotes.data.sync.AuthManager
 import com.earendil.todonotes.data.sync.AuthResult
+import com.earendil.todonotes.data.sync.SessionExpiredException
 import com.earendil.todonotes.data.sync.SettingsResponse
 import com.earendil.todonotes.data.sync.SetupStatusResponse
 import com.earendil.todonotes.data.sync.SyncManager
@@ -28,9 +29,13 @@ sealed class AuthUiState {
     data class NeedsSetup(val openRegistration: Boolean) : AuthUiState()
     /** Admin existiert, User nicht eingeloggt → Login. */
     data class NeedsLogin(val openRegistration: Boolean) : AuthUiState()
+    /** Angemeldet, aber der Server antwortet nicht. */
+    data class ServerDown(val reason: String) : AuthUiState()
     /** Eingeloggt → App. */
     data object Authenticated : AuthUiState()
 }
+
+private const val EXPIRED = "Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."
 
 /**
  * Plain-Kotlin-ViewModel für Auth-Gate + Settings (M7d-3).
@@ -55,6 +60,10 @@ class AuthViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    /** Anmelden, Registrieren oder Einrichten läuft gerade. */
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
     /** Admin-User-Liste (für Admin-Panel). */
     private val _adminUsers = MutableStateFlow<List<AdminUserResponse>>(emptyList())
     val adminUsers: StateFlow<List<AdminUserResponse>> = _adminUsers.asStateFlow()
@@ -71,10 +80,16 @@ class AuthViewModel(
             vmScope.launch {
                 if (_state.value == AuthUiState.Authenticated) {
                     endSession(keepSyncState = true)
-                    _error.value = "Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."
+                    _error.value = EXPIRED
                 }
             }
         }
+    }
+
+    /** Zeigt den Ladebildschirm und fragt den Server erneut. */
+    fun retry() {
+        _state.value = AuthUiState.Loading
+        checkAuth()
     }
 
     /** Beim Start prüfen: Token + Setup-Status.
@@ -102,10 +117,14 @@ class AuthViewModel(
                 try {
                     loadProfile()
                     _state.value = AuthUiState.Authenticated
-                    return@launch
-                } catch (_: Exception) {
-                    // Token ungültig → weiter zu setup-status pruefung.
+                } catch (_: SessionExpiredException) {
+                    endSession(keepSyncState = true)
+                    _error.value = EXPIRED
+                } catch (e: Exception) {
+                    // Ein Ausfall des Servers meldet niemanden ab.
+                    _state.value = AuthUiState.ServerDown(e.message ?: "Keine Antwort")
                 }
+                return@launch
             }
             // Kein gueltiges Token → setup-status pruefen.
             try {
@@ -182,47 +201,32 @@ class AuthViewModel(
 
     // --- Setup (erster Admin) ---
 
-    fun setupAdmin(username: String, password: String, displayName: String) {
-        _error.value = null
-        vmScope.launch {
-            when (val r = authManager.setupAdmin(username, password, displayName)) {
-                is AuthResult.Success -> {
-                    // Nach Setup: initialen Sync vom Server (Legacy-Daten holen).
-                    syncManager.sync()
-                    try { loadProfile() } catch (_: Exception) { }
-                    _state.value = AuthUiState.Authenticated
-                }
-                is AuthResult.Error -> _error.value = r.message
-            }
-        }
-    }
+    fun setupAdmin(username: String, password: String, displayName: String) =
+        signIn { authManager.setupAdmin(username, password, displayName) }
 
     // --- Login / Registrieren ---
 
-    fun login(username: String, password: String) {
-        _error.value = null
-        vmScope.launch {
-            when (val r = authManager.login(username, password)) {
-                is AuthResult.Success -> {
-                    syncManager.sync()
-                    try { loadProfile() } catch (_: Exception) { }
-                    _state.value = AuthUiState.Authenticated
-                }
-                is AuthResult.Error -> _error.value = r.message
-            }
-        }
-    }
+    fun login(username: String, password: String) = signIn { authManager.login(username, password) }
 
-    fun register(username: String, password: String) {
+    fun register(username: String, password: String) = signIn { authManager.register(username, password) }
+
+    private fun signIn(attempt: suspend () -> AuthResult) {
+        if (_busy.value) return
+        _busy.value = true
         _error.value = null
         vmScope.launch {
-            when (val r = authManager.register(username, password)) {
-                is AuthResult.Success -> {
-                    syncManager.sync()
-                    try { loadProfile() } catch (_: Exception) { }
-                    _state.value = AuthUiState.Authenticated
+            try {
+                when (val r = attempt()) {
+                    is AuthResult.Success -> {
+                        // Nach der Anmeldung: Daten vom Server holen (nach dem Setup auch Legacy-Daten).
+                        syncManager.sync()
+                        try { loadProfile() } catch (_: Exception) { }
+                        _state.value = AuthUiState.Authenticated
+                    }
+                    is AuthResult.Error -> _error.value = r.message
                 }
-                is AuthResult.Error -> _error.value = r.message
+            } finally {
+                _busy.value = false
             }
         }
     }
@@ -234,9 +238,9 @@ class AuthViewModel(
     private suspend fun loadProfile() {
         val p = authManager.getProfile()
         _profile.value = p
-        // Avatar laden (falls vorhanden).
-        _avatarBytes.value = authManager.fetchAvatarBytes(p.userId)
-        if (p.isAdmin == true) {
+        // Avatar und Verwaltung sind Beiwerk: fehlen sie, geht es trotzdem weiter.
+        runCatching { _avatarBytes.value = authManager.fetchAvatarBytes(p.userId) }
+        if (p.isAdmin == true) runCatching {
             _adminUsers.value = authManager.adminListUsers()
             _settings.value = authManager.adminUpdateSettings(null)
         }

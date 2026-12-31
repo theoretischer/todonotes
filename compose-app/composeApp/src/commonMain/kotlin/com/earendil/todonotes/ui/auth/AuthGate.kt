@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.earendil.todonotes.ui.AuthUiState
 import com.earendil.todonotes.ui.AuthViewModel
@@ -62,6 +64,7 @@ fun AuthGate(
 ) {
     val state by vm.state.collectAsState()
     val error by vm.error.collectAsState()
+    val busy by vm.busy.collectAsState()
 
     if (state is AuthUiState.Authenticated) {
         onAuthenticated()
@@ -81,8 +84,9 @@ fun AuthGate(
             when (val s = state) {
                 is AuthUiState.Loading -> LoadingView()
                 is AuthUiState.NeedsServerUrl -> ServerUrlForm(vm, error)
-                is AuthUiState.NeedsSetup -> SetupForm(vm, error)
-                is AuthUiState.NeedsLogin -> LoginForm(vm, s, error)
+                is AuthUiState.NeedsSetup -> SetupForm(vm, error, busy)
+                is AuthUiState.NeedsLogin -> LoginForm(vm, s, error, busy)
+                is AuthUiState.ServerDown -> ServerDownView(vm, s)
                 is AuthUiState.Authenticated -> Unit
             }
         }
@@ -96,6 +100,49 @@ private fun LoadingView() {
         Spacer(Modifier.height(16.dp))
         Text("Verbinde mit Server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Angemeldet, aber der Server ist gerade weg: warten oder abmelden. */
+@Composable
+private fun ServerDownView(vm: AuthViewModel, state: AuthUiState.ServerDown) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LogoHeader("Server nicht erreichbar", "Du bist weiterhin angemeldet.")
+        Button(onClick = { vm.retry() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Nochmal versuchen")
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { vm.logout() }) { Text("Abmelden") }
+        Text(
+            "Beim Abmelden gehen noch nicht hochgeladene Änderungen verloren.",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            state.reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3
+        )
+    }
+}
+
+/** Inhalt eines Anmelde-Knopfs: während der Anfrage dreht sich ein Kreis. */
+@Composable
+private fun BusyLabel(busy: Boolean, idle: String, working: String) {
+    if (busy) {
+        CircularProgressIndicator(
+            Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(10.dp))
+    }
+    Text(if (busy) working else idle)
 }
 
 // ---- Logo-Header (geteilt) ----
@@ -177,7 +224,7 @@ private fun ServerUrlForm(vm: AuthViewModel, error: String?) {
 // ---- Stufe 2a: Setup (erster Admin) ----
 
 @Composable
-private fun SetupForm(vm: AuthViewModel, error: String?) {
+private fun SetupForm(vm: AuthViewModel, error: String?, busy: Boolean) {
     var username by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -242,9 +289,9 @@ private fun SetupForm(vm: AuthViewModel, error: String?) {
         Button(
             onClick = { vm.setupAdmin(username, password, displayName) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = username.isNotBlank() && password.length >= 10
+            enabled = !busy && username.isNotBlank() && password.length >= 10
         ) {
-            Text("Admin erstellen")
+            BusyLabel(busy, "Admin erstellen", "Wird eingerichtet…")
         }
         error?.let {
             Spacer(Modifier.height(16.dp))
@@ -256,7 +303,7 @@ private fun SetupForm(vm: AuthViewModel, error: String?) {
 // ---- Stufe 2b: Login ----
 
 @Composable
-private fun LoginForm(vm: AuthViewModel, state: AuthUiState.NeedsLogin, error: String?) {
+private fun LoginForm(vm: AuthViewModel, state: AuthUiState.NeedsLogin, error: String?, busy: Boolean) {
     var showRegister by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -312,9 +359,13 @@ private fun LoginForm(vm: AuthViewModel, state: AuthUiState.NeedsLogin, error: S
                 else vm.login(username, password)
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = username.isNotBlank() && password.length >= (if (showRegister) 10 else 6)
+            enabled = !busy && username.isNotBlank() && password.length >= (if (showRegister) 10 else 6)
         ) {
-            Text(if (showRegister) "Registrieren" else "Anmelden")
+            BusyLabel(
+                busy,
+                if (showRegister) "Registrieren" else "Anmelden",
+                if (showRegister) "Wird angelegt…" else "Anmelden…"
+            )
         }
         if (state.openRegistration) {
             Spacer(Modifier.height(8.dp))
