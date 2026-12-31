@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
         // AlarmReceiver/FullScreenAlarmActivity (M8) greifen darüber zu,
         // selbst wenn der AlarmManager die App ohne MainActivity startet.
         val container = ContainerAccess.get(this)
+        BackgroundSyncService.schedule(applicationContext)
         // Sync beim App-Resume: ON_RESUME → onAppResume feuern → SyncManager
         // pullt Änderungen vom anderen Gerät.
         lifecycle.addObserver(object : androidx.lifecycle.LifecycleEventObserver {
