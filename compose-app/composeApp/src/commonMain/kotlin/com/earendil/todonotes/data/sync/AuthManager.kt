@@ -141,10 +141,15 @@ class AuthManager(
     }
 
     /** Eigenes Profil abrufen. */
+    /** Wirft [SessionExpiredException], wenn der Server die Anmeldung ablehnt, sonst bei
+     *  Störungen (Server aus, 502 vom Proxy, …) eine andere Exception. */
     suspend fun getProfile(): UserProfileResponse {
-        return httpClient.get("${prefs.serverUrl}/auth/me") {
+        val response = httpClient.get("${prefs.serverUrl}/auth/me") {
             bearerAuth(prefs.token)
-        }.body()
+        }
+        if (response.status.value == 401) throw SessionExpiredException()
+        check(response.status.value in 200..299) { "HTTP ${response.status.value}" }
+        return response.body()
     }
 
     /** Eigenes Profil bearbeiten (display_name und/oder passwort). */
@@ -269,3 +274,6 @@ sealed class AuthResult {
     data class Success(val auth: AuthResponse) : AuthResult()
     data class Error(val message: String) : AuthResult()
 }
+
+/** Der Server kennt das Token nicht (mehr). */
+class SessionExpiredException : Exception()
