@@ -287,10 +287,11 @@ fun TodosScreen(
             quickAddFocus = quickAddFocus,
             onQuickAddFocusConsumed = onQuickAddFocusConsumed,
             modifier = Modifier
-                .onSizeChanged { quickAddHeightPx = it.height }
                 .align(Alignment.BottomCenter)
                 .padding(bottom = quickAddLiftDp)
                 .padding(horizontal = 12.dp)
+                // Nach den Abständen: gemessen wird nur die Insel selbst.
+                .onSizeChanged { quickAddHeightPx = it.height }
         )
         }  // Ende schmal (< 1200dp)
         }  // Ende BoxWithConstraints
