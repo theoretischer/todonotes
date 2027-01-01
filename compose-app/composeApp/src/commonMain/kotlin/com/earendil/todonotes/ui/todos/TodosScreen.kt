@@ -1,5 +1,10 @@
 package com.earendil.todonotes.ui.todos
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import com.earendil.todonotes.ui.components.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -200,7 +205,7 @@ fun TodosScreen(
         val liftPx = maxOf(imeBottomPx, navBarPx, bottomBarPx)
         val quickAddLiftDp = with(density) { liftPx.toDp() } + 12.dp  // + Luft zur BottomBar
         val listBottomPadding = if (quickAddHeightPx > 0)
-            with(density) { quickAddHeightPx.toDp() } + quickAddLiftDp + 8.dp
+            with(density) { quickAddHeightPx.toDp() } + quickAddLiftDp + ISLAND_FADE + 4.dp
         else 220.dp  // bis zur ersten Messung: alter Wert
         // Bug 6: Titel scrollt MIT der Liste (Nutzer-Wunsch: hochgeschoben
         // statt verdeckt). Er ist jetzt erstes Listenelement, nicht fixiert;
@@ -256,6 +261,23 @@ fun TodosScreen(
         // max() mit NavBar-Höhe: geschlossene Tastatur → Box bleibt über der
         // Bottom-Bar (Padding im Scaffold fällt dafür im Todos-Tab weg, s.
         // TodoNotesApp).
+        // Die Liste läuft über der Insel weich in den Hintergrund aus; neben und
+        // unter ihr ist nur Hintergrund, damit keine Karte an ihr klebt.
+        if (quickAddHeightPx > 0) {
+            val background = MaterialTheme.colorScheme.background
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                Box(
+                    Modifier.fillMaxWidth().height(ISLAND_FADE)
+                        .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background)))
+                )
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(with(density) { quickAddHeightPx.toDp() } + quickAddLiftDp)
+                        .background(background)
+                )
+            }
+        }
+
         QuickAddBar(
             onCreateTodo = onCreateTodo,
             prefill = sharedPrefill,
@@ -285,6 +307,9 @@ fun TodosScreen(
         )
     }
 }
+
+/** Höhe, auf der die Liste über der Eingabe-Insel ausblendet. */
+private val ISLAND_FADE = 32.dp
 
 @Composable
 private fun SectionHeader(title: String, count: Int = 0, color: Color = MaterialTheme.colorScheme.primary) {
