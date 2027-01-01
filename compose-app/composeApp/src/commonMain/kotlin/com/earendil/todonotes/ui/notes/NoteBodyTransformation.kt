@@ -151,11 +151,25 @@ internal object ListPrefixRenderer {
     private fun totalTransfLen(lines: List<PrefixLineInfo>): Int =
         lines.last().transfStart + lines.last().transfLen
 
+    /** Letzte Zeile, die bei oder vor [offset] beginnt (Suche durch Halbieren). */
+    private inline fun List<PrefixLineInfo>.lastStartingAt(
+        offset: Int,
+        start: (PrefixLineInfo) -> Int
+    ): PrefixLineInfo {
+        var low = 0
+        var high = lastIndex
+        while (low < high) {
+            val middle = (low + high + 1) / 2
+            if (start(this[middle]) <= offset) low = middle else high = middle - 1
+        }
+        return this[low]
+    }
+
     /** Roh-Offset → Präfix-transformierter Offset (monoton). */
     fun origToTransf(lines: List<PrefixLineInfo>, rawLen: Int, offset: Int): Int {
         if (lines.isEmpty()) return offset
         val o = offset.coerceIn(0, rawLen)
-        val line = lines.lastOrNull { o >= it.rawStart } ?: lines.first()
+        val line = lines.lastStartingAt(o) { it.rawStart }
         val rel = (o - line.rawStart).coerceIn(0, line.rawLen)
         return line.transfStart + (
             if (rel <= line.rawPrefixLen) minOf(rel, line.transfPrefixLen)
@@ -167,7 +181,7 @@ internal object ListPrefixRenderer {
     fun transfToOrig(lines: List<PrefixLineInfo>, offset: Int): Int {
         if (lines.isEmpty()) return offset
         val o = offset.coerceIn(0, totalTransfLen(lines))
-        val line = lines.lastOrNull { o >= it.transfStart } ?: lines.first()
+        val line = lines.lastStartingAt(o) { it.transfStart }
         val rel = (o - line.transfStart).coerceIn(0, line.transfLen)
         // Checkbox/Größen-Zeichen: alles davor ist derselbe Ort, nämlich der
         // Textanfang. So landet Tippen/Ziehen nie im unsichtbaren "[ ] ".
@@ -203,7 +217,16 @@ internal class NoteBodyVisualTransformation(
         val LINE_HEIGHTS = listOf(1.2f, 1.5f, 2.1f, 1.8f)
     }
 
+    // Textfeld, Checkboxen und Cursor fragen nacheinander denselben Text an.
+    private var lastInput: AnnotatedString? = null
+    private var lastResult: TransformedText? = null
+
     override fun filter(text: AnnotatedString): TransformedText {
+        lastResult?.let { if (text == lastInput) return it }
+        return transform(text).also { lastInput = text; lastResult = it }
+    }
+
+    private fun transform(text: AnnotatedString): TransformedText {
         val raw = text.text
         val lines = ListPrefixRenderer.analyze(raw)
         // Ohne Präfixe: nur Markdown (wie vor dem Fix).

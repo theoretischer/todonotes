@@ -24,10 +24,13 @@ data class LineStyle(val size: Int = NORMAL_SIZE, val spacing: Int = NORMAL_SPAC
         private val ANYWHERE = Regex("⟨(?:g[023])?(?:z[023])?⟩")
 
         /** Länge des Zeichens am Anfang von [content] (0 = keins). */
-        fun markerLength(content: String): Int = MARKER.find(content)?.value?.length ?: 0
+        fun markerLength(content: String): Int = find(content)?.value?.length ?: 0
+
+        private fun find(content: String): MatchResult? =
+            if (content.startsWith('⟨')) MARKER.find(content) else null
 
         fun of(content: String): LineStyle {
-            val m = MARKER.find(content) ?: return LineStyle()
+            val m = find(content) ?: return LineStyle()
             return LineStyle(
                 m.groupValues[1].toIntOrNull() ?: NORMAL_SIZE,
                 m.groupValues[2].toIntOrNull() ?: NORMAL_SPACING

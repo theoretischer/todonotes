@@ -52,7 +52,7 @@ object NoteTextBody {
         if (line.startsWith(CHECKBOX_OPEN)) return line.removePrefix(CHECKBOX_OPEN)
         if (line.startsWith(CHECKBOX_DONE)) return line.removePrefix(CHECKBOX_DONE)
         if (line.startsWith(ARROW_PREFIX)) return line.removePrefix(ARROW_PREFIX)
-        val orderedMatch = Regex("^(\\d+)\\. ").find(line)
+        val orderedMatch = orderedPrefix(line)
         if (orderedMatch != null) return line.removePrefix(orderedMatch.value)
         return line
     }
@@ -62,9 +62,14 @@ object NoteTextBody {
         line.startsWith(BULLET_PREFIX) -> ListType.BULLET
         line.startsWith(CHECKBOX_OPEN) || line.startsWith(CHECKBOX_DONE) -> ListType.CHECKBOX
         line.startsWith(ARROW_PREFIX) -> ListType.ARROW
-        Regex("^\\d+\\. ").containsMatchIn(line) -> ListType.ORDERED
+        orderedPrefix(line) != null -> ListType.ORDERED
         else -> null
     }
+
+    private val ORDERED_REGEX = Regex("^(\\d+)\\. ")
+
+    private fun orderedPrefix(line: String): MatchResult? =
+        if (line.firstOrNull()?.isDigit() == true) ORDERED_REGEX.find(line) else null
 
     /** Liefert true wenn die Checkbox-Zeile angehakt ist. */
     fun isCheckboxChecked(line: String): Boolean = line.startsWith(CHECKBOX_DONE)
@@ -177,7 +182,7 @@ object NoteTextBody {
      * pro Segment den erkannten Stil (oder null). Fürs Rendering.
      */
     fun parseInlineStyles(text: String): List<InlineSegment> {
-        val vis = buildVisible(text)
+        val vis = visible(text)
         if (vis.text.isEmpty()) return emptyList()
         val result = mutableListOf<InlineSegment>()
         var pos = 0
@@ -202,17 +207,8 @@ object NoteTextBody {
     fun visualToRawOffset(text: String, visualOffset: Int): Int {
         if (visualOffset <= 0) return 0
         if (visualOffset >= text.length) return text.length
-        // buildVisible nur einmal berechnen und Roh-Indizes manuell zählen.
-        val vis = buildVisible(text)
-        if (visualOffset >= vis.text.length) return text.length
-        var visual = 0
-        var i = 0
-        while (i < text.length) {
-            if (visual >= visualOffset) return i
-            if (i !in vis.removedRaw) visual++
-            i++
-        }
-        return text.length
+        val toRaw = visible(text).toRaw
+        return if (visualOffset < toRaw.size) toRaw[visualOffset] else text.length
     }
 
     /**
@@ -221,15 +217,8 @@ object NoteTextBody {
      */
     fun rawToVisualOffset(text: String, rawOffset: Int): Int {
         if (rawOffset <= 0) return 0
-        if (rawOffset >= text.length) return buildVisible(text).text.length
-        val vis = buildVisible(text)
-        var visual = 0
-        var i = 0
-        while (i < rawOffset) {
-            if (i !in vis.removedRaw) visual++
-            i++
-        }
-        return visual
+        val toVisual = visible(text).toVisual
+        return toVisual[rawOffset.coerceAtMost(text.length)]
     }
 
     /**
@@ -279,6 +268,20 @@ object NoteTextBody {
      * Interne Darstellung: sichtbarer Text (ohne Marker) + entfernte
      * Roh-Indizes UND visuelle Anker (für Offset-Mapping) + Stil-Bereiche.
      */
+    /**
+     * Die zuletzt zerlegten Texte. Die Anzeige fragt für denselben Text tausende
+     * Positionen ab; jedes Mal neu zu suchen ließ den Browser bei längeren
+     * Notizen sekundenlang stehen.
+     */
+    private var recent: List<VisibleText> = emptyList()
+
+    private fun visible(text: String): VisibleText {
+        recent.firstOrNull { it.raw == text }?.let { return it }
+        val built = buildVisible(text)
+        recent = listOf(built) + recent.take(3)
+        return built
+    }
+
     private fun buildVisible(text: String): VisibleText {
         val sb = StringBuilder()
         val removedRaw = mutableListOf<Int>()
@@ -286,9 +289,14 @@ object NoteTextBody {
 
         data class M(val range: IntRange, val style: InlineStyle, val content: String)
         val matches = mutableListOf<M>()
-        BOLD_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.BOLD, it.groupValues[1])) }
-        ITALIC_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.ITALIC, it.groupValues[1])) }
-        UNDERLINE_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.UNDERLINE, it.groupValues[1])) }
+        // Ohne Zeichen keine Suche: Muster sind im Browser teuer.
+        if ('*' in text) {
+            BOLD_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.BOLD, it.groupValues[1])) }
+            ITALIC_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.ITALIC, it.groupValues[1])) }
+        }
+        if ('_' in text) {
+            UNDERLINE_REGEX.findAll(text).forEach { matches.add(M(it.range, InlineStyle.UNDERLINE, it.groupValues[1])) }
+        }
         matches.sortBy { it.range.first }
 
         var pos = 0
@@ -307,12 +315,29 @@ object NoteTextBody {
             pos = m.range.last + 1
         }
         sb.append(text, pos, text.length)
-        return VisibleText(sb.toString(), removedRaw, styles)
+        // toVisual[i]: sichtbare Zeichen vor Roh-Index i.
+        // toRaw[v]: kleinster Roh-Index, vor dem v sichtbare Zeichen liegen.
+        val removed = BooleanArray(text.length)
+        removedRaw.forEach { removed[it] = true }
+        val toVisual = IntArray(text.length + 1)
+        val toRaw = IntArray(sb.length + 1)
+        var visual = 0
+        for (i in text.indices) {
+            toVisual[i] = visual
+            if (!removed[i]) {
+                visual++
+                toRaw[visual] = i + 1
+            }
+        }
+        toVisual[text.length] = visual
+        return VisibleText(text, sb.toString(), toVisual, toRaw, styles)
     }
 
-    private data class VisibleText(
+    private class VisibleText(
+        val raw: String,
         val text: String,
-        val removedRaw: List<Int>,
+        val toVisual: IntArray,
+        val toRaw: IntArray,
         val styles: List<Pair<IntRange, InlineStyle>>
     )
 
