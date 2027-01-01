@@ -70,6 +70,10 @@ kotlin {
             implementation(libs.ktor.client.logging)
             implementation(libs.multiplatform.settings)
         }
+        val desktopTest by getting
+        desktopTest.dependencies {
+            implementation(libs.ktor.client.mock)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlin.test.annotations)
@@ -112,6 +116,9 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            // Gleicher Schlüssel wie Debug: lässt sich ohne Datenverlust
+            // darüber installieren und läuft deutlich flüssiger.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

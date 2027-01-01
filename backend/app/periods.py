@@ -5,6 +5,7 @@ Muss zu HabitEngine.kt und RecurrenceEngine.kt passen.
 from __future__ import annotations
 
 import os
+import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -71,6 +72,46 @@ def next_occurrence(rule: str, due: int | None, now: int) -> int | None:
     threshold = max(base, local(now).replace(tzinfo=None))
     found = rrulestr(rule, dtstart=base.replace(microsecond=0), ignoretz=True).after(threshold)
     return millis(found) if found else None
+
+
+_COUNT = re.compile(r"\bCOUNT=(\d+)", re.IGNORECASE)
+
+
+def follow_up(rule: str, due: int | None, now: int) -> tuple[int, str] | None:
+    """Termin und Regel der Folgeaufgabe, wie followUp in der App.
+
+    Ein Limit (COUNT) zählt jeden Termin bis zum nächsten herunter, auch die
+    vergessenen.
+    """
+    upcoming = next_occurrence(rule, due, now)
+    if upcoming is None:
+        return None
+    found = _COUNT.search(rule)
+    if not found:
+        return upcoming, rule
+    count = int(found.group(1))
+    unlimited = ";".join(p for p in rule.split(";") if not p.strip().upper().startswith("COUNT="))
+    base = local(due if due is not None else now).replace(tzinfo=None, microsecond=0)
+    end = local(upcoming).replace(tzinfo=None)
+    used = 1  # der abgehakte Termin
+    for moment in rrulestr(unlimited, dtstart=base, ignoretz=True):
+        if moment >= end or used >= count:
+            break
+        if moment > base:
+            used += 1
+    left = count - used
+    return (upcoming, _COUNT.sub(f"COUNT={left}", rule)) if left > 0 else None
+
+
+_SERIES = re.compile(r"~(\d+)$")
+
+
+def follow_up_id(todo_id: str) -> str:
+    """Wie followUpId in der App: dieselbe Aufgabe hat nur eine Folgeaufgabe."""
+    step = _SERIES.search(todo_id)
+    if not step:
+        return f"{todo_id}~1"
+    return f"{todo_id[:step.start()]}~{int(step.group(1)) + 1}"
 
 
 def check_rule(rule: str) -> None:

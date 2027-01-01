@@ -114,11 +114,9 @@ class FullScreenAlarmActivity : ComponentActivity() {
                             AlarmReceiver.notificationId(todoId)
                         )
                         if (todoId.isNotEmpty()) {
+                            val context = applicationContext
                             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                                val container = ContainerAccess.get(this@FullScreenAlarmActivity)
-                                container.todoRepository.completeTodo(todoId)
-                                // App evtl. nicht offen → Auto-Sync läuft nicht.
-                                container.syncManager.sync()
+                                ContainerAccess.completeFromAlarm(context, todoId)
                             }
                         }
                         finish()

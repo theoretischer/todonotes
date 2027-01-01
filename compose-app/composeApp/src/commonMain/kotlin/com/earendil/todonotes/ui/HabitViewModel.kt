@@ -85,8 +85,11 @@ class HabitViewModel(
     private val _habitsWithProgress = MutableStateFlow<List<HabitWithProgress>>(emptyList())
     val habitsWithProgress: StateFlow<List<HabitWithProgress>> = _habitsWithProgress.asStateFlow()
 
+    private val hiddenHistory = Hidden()
+
     val habitHistory: StateFlow<List<HabitHistoryEntry>> =
-        repo.observeHabitHistory().stateIn(vmScope, SharingStarted.Eagerly, emptyList())
+        hiddenHistory.filter(repo.observeHabitHistory(), { it.id }, { it.updatedAt })
+            .stateIn(vmScope, SharingStarted.Eagerly, emptyList())
 
     /** Reaktive Log-Liste eines Habits — für die Perioden-Grafik im Detail-Screen. */
     fun observeLogs(habitId: String): Flow<List<HabitLog>> =
@@ -233,6 +236,7 @@ class HabitViewModel(
     }
 
     fun deleteHistoryEntry(id: String) {
+        habitHistory.value.firstOrNull { it.id == id }?.let { hiddenHistory.hide(it.id, it.updatedAt) }
         vmScope.launch { repo.deleteHistoryEntry(id) }
     }
 

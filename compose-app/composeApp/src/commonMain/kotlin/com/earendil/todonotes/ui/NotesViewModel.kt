@@ -5,14 +5,12 @@ import com.earendil.todonotes.data.entity.Note
 import com.earendil.todonotes.data.repo.FolderRepository
 import com.earendil.todonotes.data.repo.NoteRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -57,15 +55,11 @@ class NotesViewModel(
     private val currentFolderId = MutableStateFlow<String?>(null)
     private val breadcrumbs = MutableStateFlow<List<Crumb>>(listOf(Crumb(null, "Home")))
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val foldersInCurrent = currentFolderId.flatMapLatest { id ->
-        if (id == null) folderRepo.observeRootFolders() else folderRepo.observeFoldersIn(id)
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val notesInCurrent = currentFolderId.flatMapLatest { id ->
-        if (id == null) noteRepo.observeRootNotes() else noteRepo.observeNotesIn(id)
-    }
+    // Alles auf einmal im Speicher und erst hier nach Ordner gefiltert: so ist
+    // beim Ordnerwechsel sofort der richtige Inhalt da, statt kurz der alte.
+    private val hidden = Hidden()
+    private val allFolders = hidden.filter(folderRepo.observeAll(), { it.id }, { it.updatedAt })
+    private val allNotes = hidden.filter(noteRepo.observeAll(), { it.id }, { it.updatedAt })
 
     // DB-backed Flow → speist _state. Während isReordering=true wird die
     // DB-Flow ignoriert (optimistic Updates haben Vorrang).
@@ -83,12 +77,15 @@ class NotesViewModel(
     private var pendingDbNotes: List<Note>? = null
 
     init {
-        @OptIn(ExperimentalCoroutinesApi::class)
         vmScope.launch {
             combine(
-                currentFolderId, breadcrumbs, foldersInCurrent, notesInCurrent
+                currentFolderId, breadcrumbs, allFolders, allNotes
             ) { id, crumbs, folders, notes ->
-                NotesBrowserState(id, crumbs, folders, notes)
+                NotesBrowserState(
+                    id, crumbs,
+                    folders.filter { it.parentId == id },
+                    notes.filter { it.folderId == id }
+                )
             }.collect { state ->
                 // Während Reorder: DB-Update zwischenspeichern, nicht anwenden.
                 if (isReorderingFolders) pendingDbFolders = state.folders
@@ -130,6 +127,8 @@ class NotesViewModel(
     fun goUp(): Boolean {
         if (breadcrumbs.value.size <= 1) return false
         val newCrumbs = breadcrumbs.value.dropLast(1)
+        isReorderingFolders = false
+        isReorderingNotes = false
         breadcrumbs.value = newCrumbs
         currentFolderId.value = newCrumbs.last().folderId
         return true
@@ -146,6 +145,7 @@ class NotesViewModel(
     }
 
     fun deleteFolder(id: String) {
+        _browserState.value.folders.firstOrNull { it.id == id }?.let { hidden.hide(it.id, it.updatedAt) }
         vmScope.launch { folderRepo.deleteFolder(id) }
     }
 
@@ -186,11 +186,11 @@ class NotesViewModel(
         _browserState.value = _browserState.value.copy(
             notes = _browserState.value.notes.filterNot { it.id == id }
         )
+        val folderId = currentFolderId.value
         vmScope.launch {
             noteRepo.moveNote(id, newFolderId)
             // DB-Write fertig → Flow wieder zulassen + explicit neu laden.
-            val freshNotes = noteRepo.getNotesInFolder(currentFolderId.value)
-            _browserState.value = _browserState.value.copy(notes = freshNotes)
+            showNotes(folderId, noteRepo.getNotesInFolder(folderId))
             isReorderingNotes = false
             pendingDbNotes = null
         }
@@ -242,8 +242,7 @@ class NotesViewModel(
             noteRepo.applyOrder(finalIds)
             // Explicit neu aus DB laden (die reaktive Flow feuert evtl.
             // nicht zuverlaessig nach dem Batch auf Wasm).
-            val freshNotes = noteRepo.getNotesInFolder(folderId)
-            _browserState.value = _browserState.value.copy(notes = freshNotes)
+            showNotes(folderId, noteRepo.getNotesInFolder(folderId))
             isReorderingNotes = false
             pendingDbNotes = null
         }
@@ -257,15 +256,24 @@ class NotesViewModel(
         vmScope.launch {
             folderRepo.applyOrder(finalIds)
             val freshFolders = folderRepo.getFoldersIn(parentId)
-            _browserState.value = _browserState.value.copy(folders = freshFolders)
+            if (currentFolderId.value == parentId) {
+                _browserState.value = _browserState.value.copy(folders = freshFolders)
+            }
             isReorderingFolders = false
             pendingDbFolders = null
         }
     }
 
+    /** Nur, wenn der Ordner inzwischen nicht gewechselt wurde. */
+    private fun showNotes(folderId: String?, notes: List<Note>) {
+        if (currentFolderId.value != folderId) return
+        _browserState.value = _browserState.value.copy(notes = notes)
+    }
+
     suspend fun getAllFoldersForMove() = folderRepo.getAllFolders()
 
     fun deleteNote(id: String) {
+        _browserState.value.notes.firstOrNull { it.id == id }?.let { hidden.hide(it.id, it.updatedAt) }
         vmScope.launch { noteRepo.deleteNote(id) }
     }
 

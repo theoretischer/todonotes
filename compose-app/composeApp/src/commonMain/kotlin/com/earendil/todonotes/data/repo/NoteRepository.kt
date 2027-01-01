@@ -24,6 +24,9 @@ class NoteRepository(
     private val dao = db.noteDao()
     private fun dirty() { syncManager?.markDirty() }
 
+    /** Alle Notizen aller Ordner. */
+    fun observeAll(): Flow<List<Note>> = dao.observeAll()
+
     /** Notizen auf der Wurzel-Ebene (folderId == null). */
     fun observeRootNotes(): Flow<List<Note>> = dao.observeNotesInFolder(null)
 

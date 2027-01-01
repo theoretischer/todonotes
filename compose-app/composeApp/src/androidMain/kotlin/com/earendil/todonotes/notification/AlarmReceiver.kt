@@ -54,13 +54,14 @@ class AlarmReceiver : BroadcastReceiver() {
         if (action == ACTION_COMPLETE) {
             val todoId = intent.getStringExtra(EXTRA_TODO_ID)
             if (todoId != null) {
+                val pending = goAsync()
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    val container = ContainerAccess.get(context)
-                    container.todoRepository.completeTodo(todoId)
-                    // App evtl. nicht offen → Auto-Sync läuft nicht. Direkt
-                    // pushen, damit andere Geräte die Erledigung sofort sehen.
-                    container.syncManager.sync()
-                    Log.i("AlarmReceiver", "Todo $todoId abgehakt via Notification-Action")
+                    try {
+                        ContainerAccess.completeFromAlarm(context, todoId)
+                        Log.i("AlarmReceiver", "Todo $todoId abgehakt via Notification-Action")
+                    } finally {
+                        pending.finish()
+                    }
                 }
                 // Notification dieses TODOS entfernen (früher: globale ID 1001
                 // gecancelt — räumte auch ERINNERUNGEN ANDERER offener Todos

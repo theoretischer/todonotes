@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -69,7 +71,12 @@ class NoteEditorViewModel(
 
     private var noteId: String? = null
     private var saveJob: Job? = null
-    private var dirty = false
+    // Zwei Zähler statt eines Merkers: wer beim Speichern weitertippt, bleibt
+    // "ungespeichert", auch wenn der laufende Speichervorgang fertig wird.
+    private var editCount = 0
+    private var savedCount = 0
+    private val dirty get() = editCount != savedCount
+    private val saveMutex = Mutex()
     private var observeJob: Job? = null
     // Callback: wird bei flush aufgerufen mit (id, title, body) damit die
     // Liste sofort (optimistic) den neuen Titel/Body zeigen kann.
@@ -85,6 +92,7 @@ class NoteEditorViewModel(
      *  Kommt ein Sync-Update rein, wird der State aktualisiert (wenn nicht
      *  dirty) → Live-Mitsehen. Wird die Notiz gelöscht → `deleted=true`. */
     fun load(noteId: String, isNew: Boolean, initialTitle: String? = null, initialBody: String? = null) {
+        saveLeftBehind()
         this.noteId = noteId
         observeJob?.cancel()
         val initialBodyParsed = initialBody?.let { NoteTextBody.migrateFromBlocks(it) }
@@ -117,11 +125,14 @@ class NoteEditorViewModel(
         observeJob = vmScope.launch {
             noteRepo.observeNote(noteId).collectLatest { note ->
                 if (note == null) return@collectLatest // noch nicht da
+                // Vor der Prüfung gelesen: tippt jemand dazwischen, scheitert unten
+                // das compareAndSet, statt das Getippte zu überschreiben.
+                val current = _state.value
                 if (note.deletedAt != null) {
                     // Notiz wurde gelöscht (von anderem Gerät via Sync).
                     // Dirty flushen wäre Datenverlust — Editor schließen.
                     if (!dirty) {
-                        _state.value = _state.value.copy(deleted = true)
+                        _state.compareAndSet(current, current.copy(deleted = true))
                     }
                     return@collectLatest
                 }
@@ -133,32 +144,35 @@ class NoteEditorViewModel(
                 }
                 // Nicht dirty → Body/Titel übernehmen (Live-Mitsehen!).
                 val migratedBody = NoteTextBody.migrateFromBlocks(note.bodyJson)
-                val current = _state.value
                 if (current.loaded && current.title == note.title && current.body == migratedBody) {
                     return@collectLatest // nichts zu tun
                 }
-                _state.value = current.copy(
-                    title = note.title,
-                    body = migratedBody,
-                    loaded = true,
-                    remoteUpdate = current.remoteUpdate + 1
+                _state.compareAndSet(
+                    current,
+                    current.copy(
+                        title = note.title,
+                        body = migratedBody,
+                        loaded = true,
+                        remoteUpdate = current.remoteUpdate + 1
+                    )
                 )
             }
         }
     }
 
     fun updateTitle(newTitle: String) {
+        editCount++
         _state.value = _state.value.copy(title = newTitle, isNewNote = false)
         scheduleSave()
     }
 
     fun updateBody(newBody: String) {
+        editCount++
         _state.value = _state.value.copy(body = newBody, isNewNote = false)
         scheduleSave()
     }
 
     private fun scheduleSave() {
-        dirty = true
         saveJob?.cancel()
         saveJob = vmScope.launch {
             delay(500)
@@ -181,20 +195,32 @@ class NoteEditorViewModel(
         // wird, während flush() die DB-Connection hält, würde die Connection
         // nicht freigegeben → Deadlock ("Timed out acquiring writer").
         // Mit NonCancellable läuft flush() immer zu Ende und gibt die
-        // Connection frei. Das `dirty`-Flag wird atomar zurückgesetzt —
-        // der nächste scheduleSave() startet einen neuen Job.
+        // Connection frei.
         withContext(NonCancellable) {
-            if (!dirty) return@withContext
-            val id = noteId ?: return@withContext
-            val s = _state.value
-            if (s.deleted) {
-                dirty = false
-                return@withContext
+            saveMutex.withLock {
+                if (!dirty) return@withLock
+                val id = noteId ?: return@withLock
+                val count = editCount
+                val s = _state.value
+                if (!s.deleted) save(id, s)
+                savedCount = count
             }
-            val title = s.title.ifBlank { "Ohne Titel" }
-            noteRepo.updateNote(id, title, s.body)
-            onNoteUpdated?.invoke(id, title, s.body)
-            dirty = false
         }
+    }
+
+    private suspend fun save(id: String, s: NoteEditorState) {
+        val title = s.title.ifBlank { "Ohne Titel" }
+        noteRepo.updateNote(id, title, s.body)
+        onNoteUpdated?.invoke(id, title, s.body)
+    }
+
+    /** Wechsel zu einer anderen Notiz, bevor die alte gespeichert war. */
+    private fun saveLeftBehind() {
+        val id = noteId
+        val s = _state.value
+        val unsaved = dirty && id != null && s.loaded && !s.deleted
+        saveJob?.cancel()
+        savedCount = editCount
+        if (unsaved) vmScope.launch { saveMutex.withLock { save(id!!, s) } }
     }
 }

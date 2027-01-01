@@ -3,6 +3,7 @@ package com.earendil.todonotes
 import android.content.Context
 import com.earendil.todonotes.data.setAppContext
 import com.earendil.todonotes.notification.AndroidAlarmScheduler
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Globaler Zugriff auf den [AppContainer] (M8).
@@ -32,5 +33,18 @@ object ContainerAccess {
             container = c
             return c
         }
+    }
+
+    /**
+     * Abhaken aus Benachrichtigung oder Vollbild. Vorher abgleichen: die Aufgabe
+     * kann anderswo längst erledigt oder verschoben sein. Ohne Netz geht es nach
+     * ein paar Sekunden trotzdem weiter.
+     */
+    suspend fun completeFromAlarm(context: Context, todoId: String) {
+        val container = get(context)
+        withTimeoutOrNull(3_000L) { container.syncManager.sync() }
+        container.todoRepository.completeTodo(todoId)
+        // App evtl. nicht offen → Auto-Sync läuft nicht.
+        withTimeoutOrNull(5_000L) { container.syncManager.sync() }
     }
 }

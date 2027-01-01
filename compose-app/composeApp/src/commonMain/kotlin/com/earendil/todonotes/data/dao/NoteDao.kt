@@ -18,6 +18,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE folderId IS :folderId AND deletedAt IS NULL ORDER BY position ASC")
     fun observeNotesInFolder(folderId: String?): Flow<List<Note>>
 
+    @Query("SELECT * FROM notes WHERE deletedAt IS NULL ORDER BY position ASC")
+    fun observeAll(): Flow<List<Note>>
+
     /** Nicht-gelöschte Notizen eines Ordners, einmalig (für Reorder/Positions-Neuvergabe). */
     @Query("SELECT * FROM notes WHERE folderId IS :folderId AND deletedAt IS NULL ORDER BY position ASC")
     suspend fun getInFolder(folderId: String?): List<Note>

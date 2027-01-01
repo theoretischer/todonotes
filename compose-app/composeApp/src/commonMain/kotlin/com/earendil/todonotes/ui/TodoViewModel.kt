@@ -24,11 +24,22 @@ class TodoViewModel(
 ) {
     private val vmScope = CoroutineScope(scope.coroutineContext + SupervisorJob())
 
+    private val hidden = Hidden()
+
     val openTodos: StateFlow<List<Todo>> =
-        repo.observeOpenTodos().stateIn(vmScope, SharingStarted.Eagerly, emptyList())
+        hidden.filter(repo.observeOpenTodos(), { it.id }, { it.updatedAt })
+            .stateIn(vmScope, SharingStarted.Eagerly, emptyList())
 
     val completedTodos: StateFlow<List<Todo>> =
-        repo.observeCompletedTodos().stateIn(vmScope, SharingStarted.Eagerly, emptyList())
+        hidden.filter(repo.observeCompletedTodos(), { it.id }, { it.updatedAt })
+            .stateIn(vmScope, SharingStarted.Eagerly, emptyList())
+
+    /** Aus der Liste nehmen, in der die Aufgabe gerade steht. */
+    private fun hide(id: String) {
+        val todo = openTodos.value.firstOrNull { it.id == id }
+            ?: completedTodos.value.firstOrNull { it.id == id } ?: return
+        hidden.hide(todo.id, todo.updatedAt)
+    }
 
     fun createTodo(form: TodoFormData) {
         vmScope.launch {
@@ -58,14 +69,17 @@ class TodoViewModel(
     }
 
     fun completeTodo(id: String) {
+        hide(id)
         vmScope.launch { repo.completeTodo(id) }
     }
 
     fun reopenTodo(id: String) {
+        hide(id)
         vmScope.launch { repo.reopenTodo(id) }
     }
 
     fun deleteTodo(id: String) {
+        hide(id)
         vmScope.launch { repo.softDelete(id) }
     }
 }

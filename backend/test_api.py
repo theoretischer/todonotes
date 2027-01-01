@@ -128,3 +128,13 @@ def test_periods_match_the_app():
     assert start("MONTH", at(2026, 4, 2), interval=2) == "2026-02-15"
     assert start("YEAR", at(2028, 2, 1)) == "2027-03-15"
     assert start("WEEK", at(2026, 1, 8)) == "2026-01-07"  # nie vor dem Anfang
+
+
+def test_limit_counts_down_including_missed_days():
+    at = lambda day, hour: periods.millis(datetime(2026, 6, day, hour))
+    due, rule = periods.follow_up("FREQ=DAILY;COUNT=10", at(15, 10), at(15, 11))
+    assert (due, rule) == (at(16, 10), "FREQ=DAILY;COUNT=9")
+    # Dienstag vergessen: zählt trotzdem.
+    assert periods.follow_up(rule, due, at(17, 11)) == (at(18, 10), "FREQ=DAILY;COUNT=7")
+    assert periods.follow_up("FREQ=DAILY;COUNT=1", at(15, 10), at(15, 11)) is None
+    assert periods.follow_up_id("abc~9") == "abc~10"

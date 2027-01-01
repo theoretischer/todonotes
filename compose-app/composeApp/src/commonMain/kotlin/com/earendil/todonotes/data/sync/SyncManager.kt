@@ -42,7 +42,8 @@ import com.earendil.todonotes.data.repo.serverTimeOffset
  *  4. last_synced_at = newSyncedAt persistieren
  *
  * Conflict Resolution passiert SERVER-seitig (Last-Write-Wins über updated_at).
- * Client-seitig akzeptieren wir alles, was der Server zurückgibt.
+ * Client-seitig gewinnt der Server, außer bei Zeilen, die sich geändert haben,
+ * während die Anfrage unterwegs war (siehe [keepNewerLocal]).
  *
  * Der HttpClient wird von außen reingereicht (shared mit AuthManager),
  * damit Engine + Config nur einmal erstellt werden.
@@ -165,7 +166,10 @@ class SyncManager(
             // (manuell). Pull-only (SSE-getriggert) ohne pending Änderungen
             // lädt nichts hoch — spart DB-Read + 34KB Serialisierung.
             val dirtyAtStart = _dirty.value
-            val changes = if (notify || pendingPush) collectLocalChanges() else ChangesBundle()
+            // Stand beim Absenden: daran erkennt [applyServerChanges], was sich
+            // während der Anfrage lokal geändert hat.
+            val snapshot = collectLocalChanges()
+            val changes = if (notify || pendingPush) snapshot else ChangesBundle()
             val tCollect = Clock.System.now().toEpochMilliseconds()
             val request = SyncRequest(
                 lastSyncedAt = prefs.lastSyncedAt,
@@ -174,6 +178,7 @@ class SyncManager(
                 notify = notify
             )
             val usedToken = prefs.token
+            val sentAt = Clock.System.now().toEpochMilliseconds()
             val httpResponse = httpClient.post("${prefs.serverUrl}/sync") {
                 contentType(ContentType.Application.Json)
                 bearerAuth(usedToken)
@@ -198,13 +203,13 @@ class SyncManager(
                 clearAllLocalData()
                 prefs.wipeEpoch = response.wipeEpoch
             }
-            applyServerChanges(response.serverChanges)
+            val applied = applyServerChanges(response.serverChanges, snapshot)
             // Todos aus dem Server-Bundle dem Alarm-Hook reichen: Android
             // räumt Notifications erledigter/gelöschter Todos ab und plant
             // neu reingehende fällige. (Lücke „Web→Android-Alarme“ aus der
             // offenen Punkte-Liste — jetzt geschlossen.)
-            if (response.serverChanges.todos.isNotEmpty()) {
-                onTodosChanged?.invoke(response.serverChanges.todos.map { it.toEntity() })
+            if (applied.todos.isNotEmpty()) {
+                onTodosChanged?.invoke(applied.todos.map { it.toEntity() })
             }
             prefs.lastSyncedAt = response.newSyncedAt
             prefs.lastSyncAt = Clock.System.now().toEpochMilliseconds()
@@ -217,7 +222,10 @@ class SyncManager(
             // Persistiert, damit beim Page-Load nicht 0 ist (sonst nowMs() =
             // Client-Zeit, die ahead sein könnte → gelöschte Items würden
             // mit zukünftigem updatedAt gepusht → Resurrektion).
-            val offset = response.newSyncedAt - Clock.System.now().toEpochMilliseconds()
+            // Ab dem Absenden gerechnet, nicht ab jetzt: so geht nowMs() nie
+            // hinter dem Server nach. Sonst hielte er eine Änderung kurz nach dem
+            // Sync für veraltet und würde sie verwerfen.
+            val offset = response.newSyncedAt - sentAt
             serverTimeOffset = offset
             prefs.serverTimeOffset = offset
             val tEnd = Clock.System.now().toEpochMilliseconds()
@@ -300,12 +308,15 @@ class SyncManager(
 
     // --- DTO → lokal (Server gewinnt bei Konflikt) ---
 
-    private suspend fun applyServerChanges(bundle: ChangesBundle) {
+    /** Spielt die Antwort ein und liefert, was tatsächlich geschrieben wurde. */
+    private suspend fun applyServerChanges(server: ChangesBundle, sent: ChangesBundle): ChangesBundle {
         // Eine Transaktion für alles: auf Wasm ist jeder DAO-Call ein
         // postMessage-Roundtrip zum Worker — 7 separate Calls sind teuer
         // und feuern die Invalidation-Tracker 7× (Flow-Sturm).
         // Eine Transaktion = ein Roundtrip + EIN Flow-Update.
-        db.withWriteTransaction {
+        // Außerdem kann so zwischen Vergleichen und Schreiben niemand dazwischen.
+        return db.withWriteTransaction {
+            val bundle = keepNewerLocal(server, sent, collectLocalChanges())
             if (bundle.todos.isNotEmpty()) db.todoDao().upsertAll(bundle.todos.map { it.toEntity() })
             if (bundle.habits.isNotEmpty()) {
                 val habitEntities = bundle.habits.map { it.toEntity() }
@@ -317,6 +328,52 @@ class SyncManager(
             if (bundle.folders.isNotEmpty()) db.folderDao().upsertAll(bundle.folders.map { it.toEntity() })
             if (bundle.notes.isNotEmpty()) db.noteDao().upsertAll(bundle.notes.map { it.toEntity() })
             if (bundle.chat_messages.isNotEmpty()) db.chatMessageDao().upsertAll(bundle.chat_messages.map { it.toEntity() })
+            bundle
+        }
+    }
+
+    /**
+     * Die Antwort kennt nur den Stand beim Absenden. Zeilen, die seitdem lokal
+     * geändert wurden, bleiben deshalb stehen; ihr Zeitstempel wird über den des
+     * Servers gehoben, damit er sie beim nächsten Sync annimmt.
+     */
+    private fun keepNewerLocal(server: ChangesBundle, sent: ChangesBundle, local: ChangesBundle) =
+        ChangesBundle(
+            todos = merge(server.todos, sent.todos, local.todos, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            habits = merge(server.habits, sent.habits, local.habits, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            habit_logs = merge(server.habit_logs, sent.habit_logs, local.habit_logs, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            habit_history = merge(server.habit_history, sent.habit_history, local.habit_history, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            folders = merge(server.folders, sent.folders, local.folders, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            notes = merge(server.notes, sent.notes, local.notes, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            },
+            chat_messages = merge(server.chat_messages, sent.chat_messages, local.chat_messages, { it.id }) { mine, theirs ->
+                mine.copy(updatedAt = maxOf(mine.updatedAt, theirs.updatedAt + 1))
+            }
+        )
+
+    private fun <T> merge(
+        server: List<T>,
+        sent: List<T>,
+        local: List<T>,
+        id: (T) -> String,
+        keep: (mine: T, theirs: T) -> T
+    ): List<T> {
+        val before = sent.associateBy(id)
+        val now = local.associateBy(id)
+        return server.map { theirs ->
+            val mine = now[id(theirs)]
+            if (mine != null && mine != before[id(theirs)]) keep(mine, theirs) else theirs
         }
     }
 

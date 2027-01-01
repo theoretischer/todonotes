@@ -170,12 +170,14 @@ def change_todo(todo_id: str, body: TodoChange, user_id: str = Depends(writer)) 
             row["completedAt"] = now
             if not row["logToHistory"]:
                 row["deletedAt"] = now
-            if row["recurrence"]:
-                due = periods.next_occurrence(row["recurrence"], row["dueAt"], now)
-                if due is not None:
-                    follow_up = _new_todo_row(user_id, row["title"], row["notes"], due, row["recurrence"],
-                                              row["logToHistory"], row["notificationStyle"])
-                    _insert_row(conn, "todos", follow_up)
+            following = row["recurrence"] and periods.follow_up(row["recurrence"], row["dueAt"], now)
+            next_id = periods.follow_up_id(todo_id)
+            if following and not conn.execute("SELECT 1 FROM todos WHERE id = ?", (next_id,)).fetchone():
+                due, rule = following
+                follow_up = _new_todo_row(user_id, row["title"], row["notes"], due, rule,
+                                          row["logToHistory"], row["notificationStyle"])
+                follow_up["id"] = next_id
+                _insert_row(conn, "todos", follow_up)
         elif body.done is False:
             row["completedAt"] = None
         row["updatedAt"] = now

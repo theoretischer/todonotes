@@ -22,6 +22,9 @@ class FolderRepository(
     private val dao = db.folderDao()
     private fun dirty() { syncManager?.markDirty() }
 
+    /** Alle Ordner aller Ebenen. */
+    fun observeAll(): Flow<List<Folder>> = dao.observeAll()
+
     /** Ordner auf der Wurzel-Ebene (parentId == null). */
     fun observeRootFolders(): Flow<List<Folder>> = dao.observeFoldersIn(null)
 

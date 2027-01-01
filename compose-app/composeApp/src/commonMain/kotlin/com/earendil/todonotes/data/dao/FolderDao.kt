@@ -18,6 +18,9 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE parentId IS :parentId AND deletedAt IS NULL ORDER BY position ASC")
     fun observeFoldersIn(parentId: String?): Flow<List<Folder>>
 
+    @Query("SELECT * FROM folders WHERE deletedAt IS NULL ORDER BY position ASC")
+    fun observeAll(): Flow<List<Folder>>
+
     /** Nicht-gelöschte Ordner eines Eltern-Ordners, einmalig (für Reorder/Positions-Neuvergabe). */
     @Query("SELECT * FROM folders WHERE parentId IS :parentId AND deletedAt IS NULL ORDER BY position ASC")
     suspend fun getInFolder(parentId: String?): List<Folder>
